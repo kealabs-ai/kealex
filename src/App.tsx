@@ -12,6 +12,8 @@ import { LGPDPage } from './pages/site/LGPDPage'
 import { TermosPage } from './pages/site/TermosPage'
 import { ProcessosPage } from './pages/ProcessosPage'
 import { DocumentosPage } from './pages/DocumentosPage'
+import { ContratosPage } from './pages/ContratosPage'
+import { CalculadorasPage } from './pages/CalculadorasPage'
 import { PrazosPage } from './pages/PrazosPage'
 import { ActivitiesPage } from './pages/ActivitiesPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
@@ -74,6 +76,8 @@ export default function App() {
                   <Route path="/app" element={<Navigate to="/processos" replace />} />
                   <Route path="/processos" element={<ProcessosPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
+                  <Route path="/contratos" element={<ContratosPage />} />
+                  <Route path="/calculadoras" element={<CalculadorasPage />} />
                   <Route path="/prazos" element={<PrazosPage />} />
                   <Route path="/atividades" element={<ActivitiesPage />} />
                   <Route path="/financeiro" element={<FinanceiroPage />} />

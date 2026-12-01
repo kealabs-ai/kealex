@@ -1,23 +1,25 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
-import { Briefcase, Bell, Calendar, Gavel, DollarSign, FileText, Users, Sparkles, Settings, Shield, ChevronRight, TrendingUp, X, ClipboardList, UserRoundCog, Landmark, FileBadge2, FileSearch, KeyRound, Bot, Store, LayoutDashboard, Coins } from 'lucide-react'
+import { Briefcase, Bell, Calendar, Gavel, DollarSign, FileText, Users, Sparkles, Settings, Shield, ChevronRight, TrendingUp, X, ClipboardList, UserRoundCog, Landmark, FileBadge2, FileSearch, KeyRound, Bot, Store, LayoutDashboard, Coins, FileSignature, Calculator } from 'lucide-react'
 import { useAuth } from '../context/useAuth'
 import logo from '../assets/logotipo_kealex.png'
 import { ProfileAvatar } from './ProfileAvatar'
 import { useAIPolicy } from '../hooks/useAIPolicy'
 import { isPlanMenuAllowed } from '../utils/roleAccess'
 
-const officeLinks = [
-  { to: '/clientes', label: 'Clientes & CRM', icon: Users },
-  { to: '/processos', label: 'Processos & Fases', icon: Briefcase },
+const officeLinks: Array<{ to: string; label: string; icon: LucideIcon; badge?: string }> = [
   { to: '/atividades', label: 'Minhas Atividades', icon: ClipboardList },
-  { to: '/intimacoes', label: 'Intimações & DJE', icon: Bell, badge: 'Novo' },
-  { to: '/prazos', label: 'Calendário de Prazos', icon: Calendar },
-  { to: '/audiencias', label: 'Audiências', icon: Gavel, badge: 'Novo' },
-  { to: '/financeiro', label: 'Gestão Financeira', icon: DollarSign },
-  { to: '/cobranca', label: 'Gestão de Cobrança', icon: TrendingUp, badge: 'Novo' },
-  { to: '/documentos', label: 'Modelos e Peças', icon: FileText },
+  { to: '/clientes', label: 'Clientes', icon: Users },
+  { to: '/processos', label: 'Processos', icon: Briefcase },
+  { to: '/intimacoes', label: 'Intimações', icon: Bell },
+  { to: '/prazos', label: 'Prazos', icon: Calendar },
+  { to: '/calculadoras', label: 'Calculadoras Jurídicas', icon: Calculator },
+  { to: '/audiencias', label: 'Audiências', icon: Gavel },
+  { to: '/documentos', label: 'Peças e Modelos', icon: FileText },
+  { to: '/contratos', label: 'Contratos e Assinaturas', icon: FileSignature },
+  { to: '/financeiro', label: 'Financeiro', icon: DollarSign },
+  { to: '/cobranca', label: 'Cobranças', icon: TrendingUp },
 ]
 const clientLinks = [
   { to: '/processos', label: 'Meus Processos', icon: Briefcase },
@@ -70,14 +72,14 @@ export function Sidebar({ collapsed, mobileOpen, onClose, onToggle }: Props) {
           </button>
         </div>
         <nav className="kea-sidebar-nav">
-          {!isCollapsed && <p className="kea-nav-section">{isClient ? 'Minha área' : 'Escritório'}</p>}
+          {!isCollapsed && <p className="kea-nav-section">{isClient ? 'Minha área' : 'ESCRITÓRIO'}</p>}
           {nav(links)}
           {!isClient && <>
-            {!isCollapsed && <p className="kea-nav-section kea-nav-section-separated">Ecossistema</p>}
-            {aiMenuAllowed('/integracao-orgaos') && <NavItem to="/integracao-orgaos" label="Integração com Órgãos" icon={Landmark} collapsed={isCollapsed} onNavigate={onClose} />}
-            <NavItem to="/kea-store/certidoes" label="Emissões de Certidões" icon={FileBadge2} collapsed={isCollapsed} onNavigate={onClose} />
-            <NavItem to="/acompanhar-processo" label="Acompanhar Processo" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />
+            {!isCollapsed && <p className="kea-nav-section kea-nav-section-separated">ECOSSISTEMA</p>}
+            <NavItem to="/acompanhar-processo" label="Acompanhamento Processual" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />
             {user?.role === 'advogado' && aiMenuAllowed('/analise-documentos') && <NavItem to="/analise-documentos" label="Análise de Documentos" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />}
+            <NavItem to="/kea-store/certidoes" label="Certidões" icon={FileBadge2} collapsed={isCollapsed} onNavigate={onClose} />
+            {aiMenuAllowed('/integracao-orgaos') && <NavItem to="/integracao-orgaos" label="Integrações com Órgãos" icon={Landmark} collapsed={isCollapsed} onNavigate={onClose} />}
             <NavItem to="/kea-store" label="Kea Store" icon={Store} collapsed={isCollapsed} onNavigate={onClose} />
           </>}
           {!isClient && isAdmin && !isCollapsed && <p className="kea-nav-section kea-nav-section-separated">Administração</p>}
