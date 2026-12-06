@@ -1,9 +1,8 @@
 import axios from 'axios'
 import { useForm } from 'react-hook-form'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { authApi } from '../api/auth'
@@ -14,6 +13,29 @@ import { TrialModal } from '../components/site/TrialModal'
 import logo from '../assets/logotipo_kealex.png'
 import background from '../assets/kealex_background_2560x1440.png'
 
+function loginErrorMessage(error: unknown): string {
+  if (!axios.isAxiosError(error)) return 'Não foi possível concluir o login. Tente novamente.'
+
+  const status = error.response?.status
+  const data = error.response?.data as { detail?: unknown; message?: unknown } | undefined
+  const reason = String(data?.detail ?? data?.message ?? '').toLowerCase()
+
+  if (status === 401) {
+    return 'E-mail ou senha não conferem. Confira os dados e tente novamente. Se esqueceu sua senha, fale com o suporte.'
+  }
+  if (status === 403) {
+    if (/trial.*expir|trial venc/.test(reason)) return 'Seu período de teste terminou. Escolha um plano para reativar o acesso ou fale com o suporte.'
+    if (/assinatura.*(pendente|vencida|expir)|regularize.*pagamento|conta inativa/.test(reason)) {
+      return 'O acesso da sua conta está pausado por uma pendência na assinatura. Regularize o pagamento ou fale com o suporte.'
+    }
+    if (/not authenticated|token tempor.rio|sess.o/.test(reason)) return 'Sua sessão não foi autorizada. Entre novamente para continuar.'
+    return 'Seu acesso está temporariamente bloqueado. Verifique a situação da assinatura ou fale com o suporte.'
+  }
+  if (!error.response) return 'Não foi possível conectar ao Kealex. Verifique sua internet e tente novamente.'
+  if (status && status >= 500) return 'O Kealex está temporariamente indisponível. Aguarde alguns instantes e tente novamente.'
+  return 'Não foi possível entrar com esses dados. Confira as informações ou fale com o suporte.'
+}
+
 const schema = z.object({
   email: z.string().min(1, 'Informe seu e-mail').email('E-mail inválido'),
   senha: z.string().min(1, 'Informe sua senha').min(6, 'Mínimo 6 caracteres'),
@@ -22,7 +44,7 @@ type FormData = z.infer<typeof schema>
 type LoginLocationState = { from?: { pathname?: string } } | null
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const paymentConfirmed = new URLSearchParams(location.search).get('pagamento') === 'confirmado'
@@ -31,27 +53,44 @@ export function LoginPage() {
   const { error: toastError } = useToast()
   const [showPassword, setShowPassword] = useState(false)
   const [trialOpen, setTrialOpen] = useState(false)
-  const mutation = useMutation({
-    mutationFn: ({ email, senha }: FormData) => authApi.login(email, senha),
-    onSuccess: (data) => {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [loginError, setLoginError] = useState<unknown>(null)
+
+  useEffect(() => {
+    if (!user || location.pathname !== '/entrar') return
+
+    const trialExpired = user.plano === 'trial' && !!user.trialExpiresAt
+      && Date.parse(user.trialExpiresAt) <= Date.now()
+    if ((user.plano === 'pending' || user.subscriptionStatus?.toLowerCase() === 'pending')
+      && (user.plano !== 'trial' || trialExpired)) {
+      navigate('/pagamento-pendente', { replace: true })
+      return
+    }
+
+    const blockedPaidPlan = user.plano !== 'trial'
+      && (user.tenantAtivo === false || Boolean(user.subscriptionStatus && user.subscriptionStatus.toLowerCase() !== 'active'))
+    const safeFrom = from && from !== '/entrar' && from !== '/login' ? from : null
+    const destination = trialExpired || blockedPaidPlan
+      ? '/trial-expirado'
+      : safeFrom ?? (user.role === 'escritorio' ? '/equipe' : '/processos')
+    navigate(destination, { replace: true })
+  }, [user, location.pathname, from, navigate])
+
+  const handleLogin = handleSubmit(async (values) => {
+    setIsSubmitting(true)
+    setLoginError(null)
+    try {
+      const data = await authApi.login(values.email, values.senha)
+      if (!data.accessToken) throw new Error('A autenticação não retornou uma sessão válida.')
       login(data)
-      const trialExpired = data.plano === 'trial' && !!data.trialExpiresAt
-        && Date.parse(data.trialExpiresAt) <= Date.now()
-      if (
-        (data.plano === 'pending' || data.subscriptionStatus?.toLowerCase() === 'pending')
-        && (data.plano !== 'trial' || trialExpired)
-      ) {
-        return navigate('/pagamento-pendente', { replace: true })
-      }
-      const blockedPaidPlan = data.plano !== 'trial'
-        && (data.tenantAtivo === false || Boolean(data.subscriptionStatus && data.subscriptionStatus.toLowerCase() !== 'active'))
-      navigate(trialExpired || blockedPaidPlan ? '/trial-expirado' : (from ?? (data.role === 'escritorio' ? '/equipe' : '/processos')), { replace: true })
-    },
-    onError: (error: unknown) => {
+    } catch (error: unknown) {
+      setLoginError(error)
       const isTimeout = axios.isAxiosError(error)
         && (error.code === 'ECONNABORTED' || error.response?.status === 504)
       if (isTimeout) toastError('Servidor não está respondendo. Verifique se o backend está rodando.')
-    },
+    } finally {
+      setIsSubmitting(false)
+    }
   })
 
   return (
@@ -77,7 +116,7 @@ export function LoginPage() {
           )}
         </header>
 
-        <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="login-form" noValidate>
+        <form onSubmit={handleLogin} className="login-form" noValidate>
           <div className="login-field">
             <label htmlFor="email">E-mail</label>
             <div className="login-input-wrap">
@@ -126,19 +165,19 @@ export function LoginPage() {
             </a>
           </div>
 
-          {mutation.isError && (
+          {Boolean(loginError) && (
             <motion.p className="login-error" role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              E-mail ou senha inválidos. Confira seus dados e tente novamente.
+              {loginErrorMessage(loginError)}
             </motion.p>
           )}
 
           <motion.button
             type="submit"
-            disabled={mutation.isPending}
+            disabled={isSubmitting}
             whileTap={{ scale: 0.99 }}
             className="login-submit"
           >
-            {mutation.isPending ? (
+            {isSubmitting ? (
               <><span className="login-spinner" aria-hidden="true" />Entrando...</>
             ) : (
               <>Entrar <ArrowRight size={21} aria-hidden="true" /></>

@@ -1,4 +1,5 @@
 import { api } from './client'
+import { readAccessToken } from '../utils/authSessionStorage'
 import { safeAsaasCheckoutUrl } from '../utils/asaasCheckoutUrl'
 
 export interface HolderInfo {
@@ -142,8 +143,12 @@ export const assinaturaApi = {
   assinarPix: (payload: AssinarPixPayload) =>
     api.post<AssinarPixResult>('/k1/lex/auth/assinar-pix', payload).then((r) => r.data),
 
-  billingStatus: () =>
-    api.get<BillingStatus>('/k1/lex/auth/billing-status').then((r) => r.data),
+  billingStatus: (accessToken?: string) => {
+    const token = accessToken || readAccessToken()
+    return api.get<BillingStatus>('/k1/lex/auth/billing-status', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }).then((r) => r.data)
+  },
 
   billingStatusWithToken: (accessToken: string) =>
     api.get<BillingStatus>('/k1/lex/auth/billing-status', {

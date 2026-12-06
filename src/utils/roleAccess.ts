@@ -8,6 +8,8 @@ export const ROLE_REQUIRED_BY_PATH: Readonly<Record<string, readonly Role[]>> = 
   '/gestao/dashboard': ['admin'],
   '/gestao/creditos': ['admin'],
   '/atividades': ['admin', 'advogado', 'juridico', 'escritorio'],
+  '/calculadoras': ['admin', 'advogado', 'juridico', 'escritorio'],
+  '/contratos': ['admin', 'advogado', 'juridico', 'escritorio'],
   '/analise-documentos': ['advogado'],
   '/cobranca': ['admin', 'advogado', 'juridico', 'escritorio'],
   '/intimacoes': ['admin', 'advogado', 'juridico', 'escritorio'],
@@ -22,7 +24,7 @@ export const ROLE_REQUIRED_BY_PATH: Readonly<Record<string, readonly Role[]>> = 
 }
 
 export const PLAN_CONTROLLED_MENU_PATHS = new Set([
-  '/processos', '/documentos', '/prazos', '/atividades', '/financeiro', '/cobranca', '/usuarios', '/equipe',
+  '/processos', '/documentos', '/contratos', '/calculadoras', '/prazos', '/atividades', '/financeiro', '/cobranca', '/usuarios', '/equipe',
   '/clientes', '/intimacoes', '/audiencias', '/integracao-orgaos', '/ia', '/analise-documentos', '/meus-agents', '/configuracoes/ia',
 ])
 
@@ -39,7 +41,9 @@ export function normalizeRolePath(pathname: string): string {
 }
 
 export function isPlanMenuAllowed(path: string, role: Role | null | undefined, allowedMenus?: readonly string[]): boolean {
-  if (path === '/processos' && role === 'advogado') return true
+  // Rotas de entrada do sistema não dependem da política de IA para concluir o login.
+  if (path === '/processos' && role) return true
+  if (path === '/equipe' && role === 'escritorio') return true
   if (!PLAN_CONTROLLED_MENU_PATHS.has(path)) return true
   return Array.isArray(allowedMenus) && allowedMenus.includes(path)
 }

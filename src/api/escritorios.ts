@@ -1,7 +1,7 @@
-import { api } from './client'
+import { api, getSessionAuthHeaders } from './client'
 
-const postEscritorio = <T,>(path: string, data: unknown) =>
-  api.post<T>(path, data).then((r) => r.data)
+const postEscritorio = <T,>(path: string, data: unknown, accessToken?: string) =>
+  api.post<T>(path, data, { headers: getSessionAuthHeaders(accessToken) }).then((r) => r.data)
 
 export interface Escritorio {
   id: string
@@ -23,10 +23,10 @@ export interface Escritorio {
 
 export const escritoriosApi = {
   list: () =>
-    api.get<Escritorio[]>('/v1/lex/escritorios').then((r) => r.data),
+    api.get<Escritorio[]>('/v1/lex/escritorios', { headers: getSessionAuthHeaders() }).then((r) => r.data),
 
-  get: (id: string) =>
-    postEscritorio<Escritorio>('/v1/lex/escritorios/get', { id }),
+  get: (id: string, accessToken?: string) =>
+    postEscritorio<Escritorio>('/v1/lex/escritorios/get', { id }, accessToken),
 
   create: (data: Omit<Escritorio, 'id' | 'codigo' | 'tenantId' | 'ativo' | 'limiteAdvogados' | 'usuariosAtivos' | 'advogadosAtivos' | 'createdAt' | 'updatedAt'> & { limiteAdvogados?: number; emailAcesso?: string; senhaInicial?: string }) =>
     postEscritorio<Escritorio>('/v1/lex/escritorios', data),

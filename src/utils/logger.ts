@@ -2,6 +2,7 @@ const SAFE_EVENTS = new Set([
   'ai.request',
   'ai.request_failed',
   'activities.request_failed',
+  'kea_credits.request_failed',
   'process.phase_advance_failed',
   'process.phase_advance_mutation_failed',
   'ui.render_failed',
@@ -13,6 +14,7 @@ type SafeEvent =
   | 'ai.request'
   | 'ai.request_failed'
   | 'activities.request_failed'
+  | 'kea_credits.request_failed'
   | 'process.phase_advance_failed'
   | 'process.phase_advance_mutation_failed'
   | 'ui.render_failed'

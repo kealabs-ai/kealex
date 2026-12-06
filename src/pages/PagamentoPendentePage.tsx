@@ -50,8 +50,8 @@ export function PagamentoPendentePage() {
     queryKey: ['billing-status', hasPendingCheckoutToken ? 'checkout' : 'session'],
     queryFn: () => checkoutToken
       ? assinaturaApi.billingStatusWithToken(checkoutToken)
-      : assinaturaApi.billingStatus(),
-    enabled: Boolean(user) || hasPendingCheckoutToken,
+      : assinaturaApi.billingStatus(user?.accessToken),
+    enabled: hasPendingCheckoutToken || Boolean(user?.accessToken),
     refetchInterval: 10_000,
   })
 

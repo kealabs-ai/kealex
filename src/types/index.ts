@@ -179,6 +179,7 @@ export interface AuthUser {
   nome: string
   email: string
   role: Role
+  permissions?: string[]
   accessToken: string
   subscriptionStatus?: SubscriptionStatus | string | null
   tenantAtivo?: boolean

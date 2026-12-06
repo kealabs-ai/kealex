@@ -39,7 +39,7 @@ export function PerfilPage() {
 
   const { data: billingStatus, isLoading: loadingBilling } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: Boolean(user),
   })
   const { data: tenantProfile, isLoading: loadingTenantProfile, isError: tenantProfileError } = useQuery({

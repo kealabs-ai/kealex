@@ -49,7 +49,7 @@ export function restoreStoredSession(): AuthUser | null {
   try {
     const token = readAccessToken()
     const stored = localStorage.getItem(USER_PROFILE_KEY)
-    if (!token || !stored || !isTokenValid(token)) {
+    if (!stored) {
       clearStoredSession()
       return null
     }
@@ -58,7 +58,7 @@ export function restoreStoredSession(): AuthUser | null {
       clearStoredSession()
       return null
     }
-    const user = { ...storedProfile, accessToken: token } as AuthUser
+    const user = { ...storedProfile, accessToken: token ?? '' } as AuthUser
     if ('accessToken' in storedProfile) saveUserProfile(user)
     return user
   } catch {

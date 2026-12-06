@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AuthContext } from './auth-context'
+import { endServerSession, refreshSession, setSessionAccessToken } from '../api/client'
 import type { AuthUser } from '../types'
 import { clearStoredSession, isTokenValid, readAccessToken, restoreStoredSession, saveAccessToken, saveUserProfile } from '../utils/authSessionStorage'
 
@@ -14,17 +15,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       saveUserProfile(u)
       saveAccessToken(u.accessToken)
+      setSessionAccessToken(u.accessToken)
       setUser(u)
     } catch (error) {
       clearStoredSession()
+      setSessionAccessToken(null)
       setUser(null)
       throw error
     }
   }
 
   const logout = useCallback(() => {
+    endServerSession()
     queryClient.clear()
     clearStoredSession()
+    setSessionAccessToken(null)
     setUser(null)
   }, [queryClient])
 
@@ -42,7 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const check = () => {
       try {
         const token = readAccessToken()
-        if ((!token && user) || (token && !isTokenValid(token))) logout()
+        if (user && (!token || !isTokenValid(token))) {
+          void refreshSession().then((refreshedUser) => {
+            if (!refreshedUser) logout()
+          })
+        }
       } catch {
         logout()
       }
@@ -57,10 +66,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [logout, user])
 
   useEffect(() => {
+    const restoreRefreshedUser = (event: Event) => {
+      const refreshedUser = (event as CustomEvent<{ user?: AuthUser }>).detail?.user
+      if (!refreshedUser?.accessToken) return
+      saveUserProfile(refreshedUser)
+      setUser(refreshedUser)
+    }
+    window.addEventListener('kea:session-refreshed', restoreRefreshedUser)
+    return () => window.removeEventListener('kea:session-refreshed', restoreRefreshedUser)
+  }, [])
+
+  useEffect(() => {
     const synchronizeSession = (event: StorageEvent) => {
       if (event.key !== null && event.key !== 'kealex_token' && event.key !== 'kealex_user') return
       const restored = restoreStoredSession()
       queryClient.clear()
+      setSessionAccessToken(restored?.accessToken ?? null)
       setUser(restored)
     }
     window.addEventListener('storage', synchronizeSession)

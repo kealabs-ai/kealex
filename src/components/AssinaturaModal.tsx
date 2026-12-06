@@ -147,7 +147,7 @@ export function AssinaturaModal({ open, onClose, planoInicial, periodicidadeInic
   const [showCidadeSugestoes, setShowCidadeSugestoes] = useState(false)
   const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: open && Boolean(user),
     staleTime: 0,
     refetchInterval: (query) => (step === 'pix' && query.state.data?.status !== 'active') || query.state.data?.status === 'pending' ? 5000 : false,

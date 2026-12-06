@@ -35,16 +35,17 @@ interface Props { onMenuClick: () => void }
 export function AppHeader({ onMenuClick }: Props) {
   const { user, updateUser, logout } = useAuth()
   const isEscritorioContext = user?.role === 'escritorio'
-  const { data: keaCreditsWallet, isLoading: keaCreditsLoading } = useQuery({
+  const { data: keaCreditsWallet, isLoading: keaCreditsLoading, isError: keaCreditsError } = useQuery({
     queryKey: KEA_CREDITS_QUERY_KEY,
-    queryFn: keaCreditsApi.wallet,
-    enabled: Boolean(user && user.role !== 'cliente'),
+    queryFn: () => keaCreditsApi.wallet(user?.accessToken),
+    enabled: Boolean(user?.accessToken && user.role !== 'cliente'),
     staleTime: 5_000,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => query.state.status === 'error' ? false : 30_000,
+    retry: false,
   })
   const { data: associatedOffice, isError: officeInfoError, isLoading: officeInfoLoading } = useQuery({
     queryKey: ['escritorio-associado', user?.escritorioId],
-    queryFn: () => escritoriosApi.get(user!.escritorioId!),
+    queryFn: () => escritoriosApi.get(user!.escritorioId!, user!.accessToken),
     enabled: user?.role === 'advogado' && Boolean(user.escritorioId),
     staleTime: 60_000,
   })
@@ -140,13 +141,13 @@ export function AppHeader({ onMenuClick }: Props) {
       <div className="kea-header-spacer" />
       {user?.role !== 'cliente' && <Link
         to="/kea-store"
-        title="Consultar saldo de KeaCredits e recarregar"
-        aria-label={`${keaCreditsLoading ? 'Carregando saldo' : `${keaCreditsWallet?.saldoKeaCredits ?? 'Saldo indisponível'} KeaCredits`}; abrir Kea Store`}
+        title={keaCreditsError ? 'Não foi possível consultar os KeaCredits' : 'Consultar disponibilidade de KeaCredits e recarregar'}
+        aria-label={`${keaCreditsLoading ? 'Consultando KeaCredits' : keaCreditsError ? 'Status indisponível' : keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits > 0 ? 'Há créditos disponíveis' : 'Sem créditos' : 'Status indisponível'}; abrir Kea Store`}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#00C2A8]/30 bg-[#00C2A8]/5 px-2.5 py-1.5 text-xs font-semibold text-[#087E96] transition-colors hover:bg-[#00C2A8]/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#087E96]/20 dark:border-[#20B987]/40 dark:bg-[#20B987]/5 dark:text-[#20B987] dark:hover:bg-[#20B987]/10"
       >
         <Coins size={14} aria-hidden="true" />
         <span className="hidden md:inline">KeaCredits</span>
-        <span>{keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits.toLocaleString('pt-BR') : '—'}</span>
+        <span>{keaCreditsLoading ? '…' : keaCreditsError ? '—' : keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits > 0 ? 'Sim' : 'Não' : '—'}</span>
       </Link>}
       {user?.role !== 'cliente' && <Link
         to="/kea-store"

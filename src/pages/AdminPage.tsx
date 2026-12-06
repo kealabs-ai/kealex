@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { Topbar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -18,8 +18,10 @@ import { useEscritorios } from '../hooks/useEscritorios'
 import { EscritoriosTab } from '../components/EscritoriosTab'
 import { McpConfigPanel, NotebookLlmConfigPanel } from '../components/IntegrationConfigPanels'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import { DebugTab } from '../components/DebugTab'
+import { useAuth } from '../context/useAuth'
 
-type Tab = 'geral' | 'cdn' | 'database' | 'ia' | 'agentes' | 'politicas-ia' | 'usuarios' | 'escritorios' | 'seguranca' | 'notificacoes' | 'mcp' | 'notebook-llm'
+type Tab = 'geral' | 'cdn' | 'database' | 'ia' | 'agentes' | 'politicas-ia' | 'usuarios' | 'escritorios' | 'seguranca' | 'notificacoes' | 'mcp' | 'notebook-llm' | 'debug'
 type ConfigOption = { tab: Tab; title: string; description: string; icon: LucideIcon; accent: string }
 
 const configOptions: ConfigOption[] = [
@@ -35,11 +37,14 @@ const configOptions: ConfigOption[] = [
   { tab: 'notificacoes', title: 'Notificações', description: 'Configure canais e preferências de comunicação do sistema.', icon: Bell, accent: 'from-blue-500 to-indigo-600' },
   { tab: 'mcp', title: 'MCP', description: 'Cadastre servidores e ferramentas compatíveis com Model Context Protocol.', icon: Server, accent: 'from-emerald-500 to-teal-600' },
   { tab: 'notebook-llm', title: 'Notebook LLM', description: 'Configure fontes e acesso ao serviço de Notebook LLM.', icon: Database, accent: 'from-blue-500 to-indigo-600' },]
+configOptions.push({ tab: 'debug', title: 'Debug', description: 'Teste endpoints dos microserviços, acompanhe respostas e investigue falhas.', icon: Activity, accent: 'from-rose-500 to-orange-600' })
 type FormUsuario = { nome: string; email: string; senha?: string; role: Role; ativo: boolean; escritorioId?: string }
 type UsuariosTabState = { editing: Usuario | null; viewing: Usuario | null; confirmDelete: Usuario | null; open: boolean }
 
 export function AdminPage() {
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  if (user?.role !== 'admin') return <Navigate to="/processos" replace />
   const requestedTab = searchParams.get('tab') as Tab | null
   const activeTab = configOptions.some((option) => option.tab === requestedTab) ? requestedTab : null
   const selectedOption = configOptions.find((option) => option.tab === activeTab)
@@ -116,6 +121,7 @@ export function AdminPage() {
           {activeTab === 'notificacoes' && <NotificacoesTab />}
           {activeTab === 'mcp' && <McpConfigPanel />}
           {activeTab === 'notebook-llm' && <NotebookLlmConfigPanel />}
+          {activeTab === 'debug' && <DebugTab />}
         </motion.div>
       </div>
     </div>

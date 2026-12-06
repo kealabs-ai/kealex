@@ -24,7 +24,8 @@ const menuGroups = [
   {
     title: 'Operação jurídica',
     items: [
-      ['/processos', 'Processos'], ['/documentos', 'Documentos'], ['/prazos', 'Prazos'], ['/atividades', 'Atividades'],
+      ['/processos', 'Processos'], ['/documentos', 'Documentos'], ['/contratos', 'Contratos e Assinaturas'],
+      ['/prazos', 'Prazos'], ['/calculadoras', 'Calculadoras Jurídicas'], ['/atividades', 'Atividades'],
     ],
   },
   {

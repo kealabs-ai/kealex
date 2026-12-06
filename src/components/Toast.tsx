@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { CheckCircle, XCircle, AlertTriangle, X } from 'lucide-react'
 
@@ -53,6 +53,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const success = useCallback((m: string) => toast('success', m), [toast])
   const error   = useCallback((m: string) => toast('error', m), [toast])
   const warning = useCallback((m: string) => toast('warning', m), [toast])
+
+  useEffect(() => {
+    const showForbidden = (event: Event) => {
+      const message = (event as CustomEvent<{ message?: unknown }>).detail?.message
+      error(typeof message === 'string' ? message : 'Você não tem permissão para realizar esta ação.')
+    }
+    window.addEventListener('kea:api-forbidden', showForbidden)
+    return () => window.removeEventListener('kea:api-forbidden', showForbidden)
+  }, [error])
 
   return (
     <ToastContext.Provider value={{ toast, success, error, warning }}>

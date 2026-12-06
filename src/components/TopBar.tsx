@@ -48,7 +48,7 @@ export function TopBar({ title, subtitle, icon, actions, rightContent, hideModul
 
   const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: Boolean(user && user.role !== 'admin'),
     staleTime: 0,
     refetchInterval: 30_000,

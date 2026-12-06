@@ -1086,3 +1086,91 @@ input.kea-ui-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]
 .dark .kea-activity-priority.is-baixa { background: #15372a; color: #67d59a; }
 .dark .kea-activity-priority.is-media { background: #382b18; color: #f1bf66; }
 .dark .kea-activity-priority.is-alta { background: #3b2027; color: #ff929d; }
+
+/* Calculadoras: keep light-theme controls and feedback on the Kealex palette. */
+:root:not(.dark) .kea-calculators-page {
+  color: var(--text-primary);
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea) {
+  border: 1px solid var(--border-main) !important;
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  color-scheme: light;
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea):hover:not(:disabled) {
+  border-color: #9aabbc !important;
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea):focus {
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 3px rgba(8, 126, 150, .15) !important;
+}
+:root:not(.dark) .kea-calculators-page :is(input, select, textarea):disabled {
+  background-color: #eef2f7 !important;
+  color: #64748b !important;
+  cursor: not-allowed;
+}
+:root:not(.dark) .kea-calculators-page input[type="checkbox"] {
+  accent-color: var(--accent-active);
+}
+:root:not(.dark) .kea-calculators-page option {
+  background-color: #fff;
+  color: #1e293b;
+}
+:root:not(.dark) .kea-calculators-page button[class*="from-indigo-"],
+:root:not(.dark) .kea-calculators-page .bg-blue-600 {
+  border-color: #087e96 !important;
+  background: #087e96 !important;
+  background-image: none !important;
+  color: #fff !important;
+}
+:root:not(.dark) .kea-calculators-page button[class*="from-indigo-"]:hover:not(:disabled),
+:root:not(.dark) .kea-calculators-page .hover\:bg-blue-700:hover:not(:disabled) {
+  border-color: #06677c !important;
+  background: #06677c !important;
+}
+:root:not(.dark) .kea-calculators-page button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+:root:not(.dark) .kea-calculators-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring) !important;
+  outline-offset: 2px;
+}
+:root:not(.dark) .kea-calculators-page .bg-blue-50 {
+  background-color: #eaf5f7 !important;
+}
+:root:not(.dark) .kea-calculators-page :is(.text-blue-600, .text-blue-700) {
+  color: #06677c !important;
+}
+:root:not(.dark) .kea-calculators-page .hover\:bg-slate-50:hover:not(:disabled) {
+  background-color: rgba(8, 126, 150, .08) !important;
+}
+:root:not(.dark) .kea-calculators-page .border-blue-200 {
+  border-color: #9acbd3 !important;
+}
+:root:not(.dark) .kea-calculators-page .border-slate-200 {
+  border-color: #cbd5e1 !important;
+}
+:root:not(.dark) .kea-calculators-page button:not(:disabled) {
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.kea-calculators-page .kea-calculation-saved {
+  border-color: #86efac;
+  background-color: #dcfce7;
+  color: #14532d;
+}
+.kea-calculators-page .kea-calculation-assumptions {
+  border-color: #d97706;
+  background-color: #fef3c7;
+  color: #713f12;
+}
+.dark .kea-calculators-page .kea-calculation-saved {
+  border-color: #166534;
+  background-color: rgba(20, 83, 45, .32);
+  color: #bbf7d0;
+}
+.dark .kea-calculators-page .kea-calculation-assumptions {
+  border-color: #a16207;
+  background-color: rgba(120, 53, 15, .28);
+  color: #fde68a;
+}

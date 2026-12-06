@@ -88,7 +88,7 @@ export function AssinaturaExistente({ onNovaCotratacao, onClose }: Props) {
 
   const { data: billingStatus, refetch: refetchBilling, isFetching: isFetchingBilling } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: Boolean(user),
     staleTime: 0,
     refetchInterval: (query) => {

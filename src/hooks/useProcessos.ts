@@ -1,14 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { processosApi, type ProcessoMutationInput } from '../api/processos'
 import { logger } from '../utils/logger'
+import { useAuth } from '../context/useAuth'
 
 export const PROCESSOS_KEY = ['processos']
 
 export function useProcessos(enabled = true) {
+  const { user } = useAuth()
   return useQuery({
     queryKey: PROCESSOS_KEY,
-    queryFn: () => processosApi.list(),
-    enabled,
+    queryFn: () => processosApi.list(user?.accessToken),
+    enabled: enabled && Boolean(user?.accessToken),
   })
 }
 

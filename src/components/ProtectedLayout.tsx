@@ -12,15 +12,15 @@ import { readSidebarCollapsed, writeSidebarCollapsed } from '../utils/sidebarPre
 
 export function ProtectedLayout() {
   const { user, role } = useAuth()
-  const { data: aiPolicy, isLoading: isLoadingAIPolicy } = useAIPolicy()
+  const { data: aiPolicy } = useAIPolicy()
   const location = useLocation()
   const trial = useTrial()
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
-    enabled: Boolean(user && role !== 'admin'),
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
+    enabled: Boolean(user?.accessToken && role !== 'admin'),
     staleTime: 0,
     refetchInterval: 30_000,
   })
@@ -45,10 +45,9 @@ export function ProtectedLayout() {
   }
   if (location.pathname === '/meus-agents' && role !== 'advogado') return <Navigate to="/processos" replace />
   const planMenuPath = PLAN_CONTROLLED_MENU_PATHS.has(location.pathname) ? location.pathname : null
-  if (planMenuPath && !aiPolicy && isLoadingAIPolicy) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500" role="status" aria-busy="true">Carregando permissões de acesso…</div>
-  }
-  if (planMenuPath && !isPlanMenuAllowed(planMenuPath, role, aiPolicy?.allowed_menus)) {
+  // A falha ao carregar a política não deve impedir a navegação inicial. As
+  // operações protegidas continuam validadas pelo backend.
+  if (planMenuPath && aiPolicy && !isPlanMenuAllowed(planMenuPath, role, aiPolicy.allowed_menus)) {
     return <Navigate to={planMenuPath === '/processos' ? '/perfil' : '/processos'} replace />
   }
 

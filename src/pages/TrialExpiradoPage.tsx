@@ -16,7 +16,7 @@ export function TrialExpiradoPage() {
   const [planoSelecionado, setPlanoSelecionado] = useState<'starter' | 'professional'>('professional')
   const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: Boolean(user),
     refetchInterval: user ? 10000 : false,
   })
