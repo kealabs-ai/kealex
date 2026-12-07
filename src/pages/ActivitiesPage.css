@@ -1,0 +1,36 @@
+.kea-activities-page :is(
+  .kea-ui-input,
+  .kea-ui-select,
+  .kea-ui-textarea,
+  .kea-activity-status-select,
+  input:not([type='checkbox']),
+  select,
+  textarea
+):focus {
+  border-width: 1px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kealex-primary) 18%, transparent) !important;
+  outline: none;
+}
+
+.kea-activities-page :is(
+  .kea-ui-input,
+  .kea-ui-select,
+  .kea-ui-textarea,
+  .kea-activity-status-select,
+  input:not([type='checkbox']),
+  select,
+  textarea
+):focus-visible {
+  outline: 1px solid var(--kealex-primary);
+  outline-offset: 1px;
+}
+
+.kea-activities-page input[data-slot='input']:focus {
+  border-color: var(--kealex-teal) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--kealex-teal) 16%, transparent) !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.kea-activities-page input[data-slot='input']:focus-visible {
+  outline-color: var(--kealex-teal);
+}

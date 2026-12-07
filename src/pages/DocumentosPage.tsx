@@ -2,11 +2,12 @@ import axios from 'axios'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, FileText, Search, Download, AlertTriangle } from 'lucide-react'
+import { Plus, Pencil, Trash2, FileText, Search, Download, AlertTriangle, CheckCircle, Clock, XCircle } from 'lucide-react'
 import { useDocumentos, useCreateDocumento, useUpdateDocumento, useDeleteDocumento } from '../hooks/useDocumentos'
 import { useProcessos } from '../hooks/useProcessos'
 import { Modal } from '../components/Modal'
-import { DataCard, SkeletonRow, EmptyState, StatCard } from '../components/Cards'
+import { DataCard, SkeletonRow, EmptyState } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { statusDocumentoBadge } from '../components/Badge'
 import { Button, Input, Select } from '../components/UI'
 import { TopBar } from '../components/TopBar'
@@ -272,10 +273,10 @@ export function DocumentosPage() {
   }
 
   const stats = [
-    { label: 'Total', value: displayDocumentos.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <FileText size={18} /> },
-    { label: 'Aprovados', value: displayDocumentos.filter((d) => d?.status === 'aprovado').length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <FileText size={18} /> },
-    { label: 'Pendentes', value: displayDocumentos.filter((d) => d?.status === 'pendente').length, gradient: 'linear-gradient(135deg,#f59e0b,#d97706)', icon: <FileText size={18} /> },
-    { label: 'Rejeitados', value: displayDocumentos.filter((d) => d?.status === 'rejeitado').length, gradient: 'linear-gradient(135deg,#ef4444,#dc2626)', icon: <FileText size={18} /> },
+    { label: 'Total', detail: 'Documentos cadastrados', value: displayDocumentos.length, icon: <FileText size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Aprovados', detail: 'Documentos aprovados', value: displayDocumentos.filter((d) => d?.status === 'aprovado').length, icon: <CheckCircle size={17} className="text-emerald-600 dark:text-emerald-300" /> },
+    { label: 'Pendentes', detail: 'Aguardando análise', value: displayDocumentos.filter((d) => d?.status === 'pendente').length, icon: <Clock size={17} className="text-amber-600 dark:text-amber-300" /> },
+    { label: 'Rejeitados', detail: 'Documentos rejeitados', value: displayDocumentos.filter((d) => d?.status === 'rejeitado').length, icon: <XCircle size={17} className="text-rose-600 dark:text-rose-300" /> },
   ]
 
   if (isCliente) {
@@ -312,8 +313,13 @@ export function DocumentosPage() {
             </Button>
           </section>
         )}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.08} />)}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de documentos">
+          {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+            <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+            {stat.icon}
+            <strong className="col-span-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{stat.value}</strong>
+            <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+          </Card>)}
         </div>
 
         <DataCard delay={0.2}>

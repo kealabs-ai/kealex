@@ -29,7 +29,40 @@ function discoverEndpoints(): Endpoint[] {
   return [...found.values()].sort((a, b) => a.service.localeCompare(b.service) || a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
 }
 
-const endpoints = discoverEndpoints()
+// Alguns módulos chamam a API por wrappers próprios, que não são encontrados
+// pelo scanner de chamadas diretas api.get/post. Mantemos essas rotas explícitas
+// para que continuem disponíveis no cockpit de debug.
+const wrappedEndpoints: Endpoint[] = [
+  { service: 'activities', method: 'GET', path: '/k1/lex/activities/columns' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities/columns' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities/columns/update' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities/columns/delete' },
+  { service: 'activities', method: 'GET', path: '/k1/lex/activities' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities/update' },
+  { service: 'activities', method: 'POST', path: '/k1/lex/activities/delete' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios/get' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios/criar-acesso' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios/update' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios/delete' },
+  { service: 'escritorios', method: 'POST', path: '/v1/lex/escritorios/associar-membro' },
+  { service: 'intimacoes', method: 'GET', path: '/v1/lex/intimacoes' },
+  { service: 'intimacoes', method: 'POST', path: '/v1/lex/intimacoes' },
+  { service: 'intimacoes', method: 'PATCH', path: '/v1/lex/intimacoes/:id' },
+  { service: 'intimacoes', method: 'DELETE', path: '/v1/lex/intimacoes/:id' },
+  { service: 'audiencias', method: 'GET', path: '/v1/lex/audiencias' },
+  { service: 'audiencias', method: 'POST', path: '/v1/lex/audiencias' },
+  { service: 'audiencias', method: 'POST', path: '/v1/lex/audiencias/update' },
+  { service: 'audiencias', method: 'POST', path: '/v1/lex/audiencias/delete' },
+]
+
+const endpoints = [...new Map(
+  [...discoverEndpoints(), ...wrappedEndpoints].map((endpoint) => [
+    `${endpoint.service}:${endpoint.method}:${endpoint.path}`,
+    endpoint,
+  ]),
+).values()].sort((a, b) => a.service.localeCompare(b.service) || a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
 
 function suggestionFor(status?: number, message?: string): string {
   if (status === 401) return 'A sessão pode ter expirado. Atualize a página e entre novamente.'

@@ -8,6 +8,7 @@ interface ModalProps {
   subtitle?: string
   onClose: () => void
   children: ReactNode
+  footer?: ReactNode
   size?: 'sm' | 'md' | 'lg'
   closeOnBackdrop?: boolean
 }
@@ -16,7 +17,7 @@ const sizes = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
-export function Modal({ title, subtitle, onClose, children, size = 'md', closeOnBackdrop = true }: ModalProps) {
+export function Modal({ title, subtitle, onClose, children, footer, size = 'md', closeOnBackdrop = true }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   const titleId = useId()
@@ -98,6 +99,7 @@ export function Modal({ title, subtitle, onClose, children, size = 'md', closeOn
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-6 sm:pb-6">{children}</div>
+          {footer && <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 sm:px-6">{footer}</div>}
         </motion.div>
       </motion.div>
     </AnimatePresence>

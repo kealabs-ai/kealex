@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Bell, Search, Sparkles, Clock, CheckCircle, Eye, AlertTriangle, RefreshCw, FileText } from 'lucide-react'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
-import { DataCard, EmptyState, StatCard, SkeletonRow } from '../components/Cards'
+import { DataCard, EmptyState, SkeletonRow } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { useIntimacoes, useUpdateIntimacao } from '../hooks/useIntimacoes'
 import type { StatusIntimacao } from '../types'
 
@@ -47,10 +48,10 @@ export function IntimacoesPage() {
   }
 
   const stats = [
-    { label: 'Total', value: intimacoes.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <Bell size={18} /> },
-    { label: 'Novas', value: novas, gradient: 'linear-gradient(135deg,#f43f5e,#e11d48)', icon: <AlertTriangle size={18} /> },
-    { label: 'Lidas', value: intimacoes.filter((i) => i.status === 'lida').length, gradient: 'linear-gradient(135deg,#f59e0b,#d97706)', icon: <Eye size={18} /> },
-    { label: 'Respondidas', value: intimacoes.filter((i) => i.status === 'respondida').length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <CheckCircle size={18} /> },
+    { label: 'Total', detail: 'Intimações registradas', value: intimacoes.length, icon: <Bell size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Novas', detail: 'Aguardando leitura', value: novas, icon: <AlertTriangle size={17} className="text-rose-600 dark:text-rose-300" /> },
+    { label: 'Lidas', detail: 'Publicações revisadas', value: intimacoes.filter((i) => i.status === 'lida').length, icon: <Eye size={17} className="text-amber-600 dark:text-amber-300" /> },
+    { label: 'Respondidas', detail: 'Intimações respondidas', value: intimacoes.filter((i) => i.status === 'respondida').length, icon: <CheckCircle size={17} className="text-emerald-600 dark:text-emerald-300" /> },
   ]
 
   return (
@@ -73,8 +74,13 @@ export function IntimacoesPage() {
             </motion.button>
           }
         />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.07} />)}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de intimações">
+          {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+            <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+            {stat.icon}
+            <strong className="col-span-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{stat.value}</strong>
+            <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+          </Card>)}
         </div>
 
         <DataCard delay={0.2}>
@@ -106,8 +112,8 @@ export function IntimacoesPage() {
                     className="p-4 hover:bg-slate-50 dark:hover:bg-indigo-950/20 transition-all duration-200"
                   >
                     <div className="flex items-start gap-4">
-                      <div className={`mt-1 p-2 rounded-xl shrink-0 ${item.status === 'nova' ? 'bg-rose-500/10' : 'bg-slate-100 dark:bg-slate-800'}`}>
-                        <FileText size={15} className={item.status === 'nova' ? 'text-rose-500' : 'text-slate-400'} />
+                      <div className="mt-1 shrink-0">
+                        <FileText size={17} className={item.status === 'nova' ? 'text-rose-600 dark:text-rose-300' : item.status === 'lida' ? 'text-amber-600 dark:text-amber-300' : item.status === 'respondida' ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'} />
                       </div>
 
                       <div className="flex-1 min-w-0">

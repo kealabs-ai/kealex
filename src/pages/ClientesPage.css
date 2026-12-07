@@ -1,0 +1,9 @@
+.kea-clients-page input[data-slot='input']:focus {
+  border-color: var(--kealex-teal) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--kealex-teal) 16%, transparent) !important;
+}
+
+.kea-clients-page input[data-slot='input']:focus-visible {
+  outline: 1px solid var(--kealex-teal);
+  outline-offset: 1px;
+}

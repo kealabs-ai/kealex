@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Gavel, Plus, Calendar, MapPin, Users, ClipboardList, ChevronDown, ChevronUp, Clock } from 'lucide-react'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
-import { DataCard, EmptyState, StatCard, SkeletonRow } from '../components/Cards'
+import { DataCard, EmptyState, SkeletonRow } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { Modal } from '../components/Modal'
 import { Button, Input, Select, Textarea } from '../components/UI'
 import { useAudiencias, useCreateAudiencia, useUpdateAudiencia } from '../hooks/useIntimacoes'
@@ -34,10 +35,10 @@ export function AudienciasPage() {
   const audiencias = Array.isArray(data) ? data : []
 
   const stats = [
-    { label: 'Total', value: audiencias.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <Gavel size={18} /> },
-    { label: 'Agendadas', value: audiencias.filter((a) => a.status === 'agendada').length, gradient: 'linear-gradient(135deg,#6366f1,#4f46e5)', icon: <Calendar size={18} /> },
-    { label: 'Realizadas', value: audiencias.filter((a) => a.status === 'realizada').length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <Gavel size={18} /> },
-    { label: 'Canceladas', value: audiencias.filter((a) => a.status === 'cancelada').length, gradient: 'linear-gradient(135deg,#f43f5e,#e11d48)', icon: <Gavel size={18} /> },
+    { label: 'Total', detail: 'Audiências cadastradas', value: audiencias.length, icon: <Gavel size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Agendadas', detail: 'Compromissos previstos', value: audiencias.filter((a) => a.status === 'agendada').length, icon: <Calendar size={17} className="text-indigo-600 dark:text-indigo-300" /> },
+    { label: 'Realizadas', detail: 'Audiências concluídas', value: audiencias.filter((a) => a.status === 'realizada').length, icon: <Gavel size={17} className="text-emerald-600 dark:text-emerald-300" /> },
+    { label: 'Canceladas', detail: 'Audiências canceladas', value: audiencias.filter((a) => a.status === 'cancelada').length, icon: <Gavel size={17} className="text-rose-600 dark:text-rose-300" /> },
   ]
 
   const onSubmit = (data: FormData) => {
@@ -81,8 +82,13 @@ export function AudienciasPage() {
           description="Acompanhe compromissos e crie modelos genéricos de roteiro para revisão profissional."
           action={<Button icon={<Plus size={15} />} onClick={() => setOpen(true)}>Nova Audiência</Button>}
         />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.07} />)}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de audiências">
+          {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+            <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+            {stat.icon}
+            <strong className="col-span-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{stat.value}</strong>
+            <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+          </Card>)}
         </div>
 
         <DataCard delay={0.2}>
@@ -90,7 +96,7 @@ export function AudienciasPage() {
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Próximas Audiências</p>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-indigo-950/30">
+          <div className="grid gap-3 p-4">
             {isLoading ? (
               [...Array(3)].map((_, i) => <SkeletonRow key={i} variant="list" />)
             ) : audiencias.length === 0 ? (
@@ -109,7 +115,8 @@ export function AudienciasPage() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.06 }}
-                      className="p-4 hover:bg-slate-50 dark:hover:bg-indigo-950/20 transition-all duration-200"
+                      className="rounded-xl border border-slate-200 border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
+                      style={{ borderLeftColor: aud.status === 'realizada' ? '#10b981' : aud.status === 'cancelada' ? '#f43f5e' : aud.status === 'adiada' ? '#f59e0b' : '#6366f1' }}
                     >
                       <div className="flex items-start gap-4">
                         <div className={`shrink-0 text-center p-2.5 rounded-xl min-w-[52px] ${isFutura ? 'bg-indigo-600 shadow-md shadow-indigo-600/30' : 'bg-slate-100 dark:bg-slate-800'}`}>

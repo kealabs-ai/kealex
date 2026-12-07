@@ -63,6 +63,8 @@ export function ClienteFormModal({ title, subtitle, initialData, onClose, onSubm
     ...EMPTY_FORM, ...formDefaults,
     telefone: formatPhone(String(initialData?.telefone ?? '')),
     cpfCnpj: formatCpfCnpj(String(initialData?.cpfCnpj ?? '')),
+    cep: formatCep(String(initialData?.cep ?? '')),
+    whatsapp: formatPhone(String(initialData?.whatsapp ?? '')),
   } })
   const [cepLoading, setCepLoading] = useState(false)
   const [cepError, setCepError] = useState('')
@@ -94,8 +96,13 @@ export function ClienteFormModal({ title, subtitle, initialData, onClose, onSubm
     onSubmit(normalized)
   }
 
-  return <Modal title={title} subtitle={subtitle} onClose={onClose}>
-    <form onSubmit={handleSubmit(submitNormalized)} className="space-y-4">
+  return <Modal title={title} subtitle={subtitle} onClose={onClose} footer={
+    <div className="flex justify-end gap-2">
+      <Button variant="secondary" type="button" onClick={onClose}>Cancelar</Button>
+      <Button type="submit" form="cliente-form" loading={loading}>Salvar</Button>
+    </div>
+  }>
+    <form id="cliente-form" onSubmit={handleSubmit(submitNormalized)} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <Input label="Nome" {...register('nome', { required: true })} placeholder="Nome completo" />
         <Input label="Email" {...register('email', { required: true })} type="email" placeholder="email@exemplo.com" />
@@ -122,7 +129,7 @@ export function ClienteFormModal({ title, subtitle, initialData, onClose, onSubm
           <Input label="Estado civil" {...register('estadoCivil')} placeholder="Estado civil" />
           <Input label="Profissão" {...register('profissao')} placeholder="Profissão" />
           <Input label="Data de nascimento" {...register('dataNascimento')} type="date" />
-          <Input label="WhatsApp" {...register('whatsapp')} placeholder="Número de WhatsApp" inputMode="tel" />
+        <Input label="WhatsApp" {...register('whatsapp', { onChange: (event) => setValue('whatsapp', formatPhone(event.target.value), { shouldDirty: true }) })} placeholder="(11) 99999-9999" inputMode="tel" />
         </div>
       </div>
       <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
@@ -134,10 +141,6 @@ export function ClienteFormModal({ title, subtitle, initialData, onClose, onSubm
           <Input label="Inscrição municipal" {...register('inscricaoMunicipal')} placeholder="Inscrição municipal" />
           <Input label="Representante legal" {...register('representanteLegal')} placeholder="Nome do representante" />
         </div>
-      </div>
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-gray-100 bg-white/95 px-4 pb-2 pt-2 backdrop-blur dark:border-slate-700 dark:bg-slate-800/95 sm:-mx-6 sm:px-6">
-        <Button variant="secondary" type="button" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" loading={loading}>Salvar</Button>
       </div>
     </form>
   </Modal>

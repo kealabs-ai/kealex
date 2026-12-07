@@ -9,6 +9,9 @@ import { Modal } from '../components/Modal'
 import { DataCard, SkeletonRow, EmptyState } from '../components/Cards'
 import { statusProcessoBadge } from '../components/Badge'
 import { Button, Input, Select, Textarea } from '../components/UI'
+import { Input as ShadcnInput } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination'
 import { ClienteFormModal, type ClienteFormData } from '../components/ClienteFormModal'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
@@ -110,6 +113,7 @@ export function ProcessosPage() {
   const [selectedProcesso, setSelectedProcesso] = useState<Processo | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Processo | null>(null)
   const [search, setSearch] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('todos')
   const [tribunalFilter, setTribunalFilter] = useState('todos')
   const [clienteFilter, setClienteFilter] = useState('todos')
@@ -467,13 +471,18 @@ export function ProcessosPage() {
       && (tribunalFilter === 'todos' || p.tribunal === tribunalFilter)
       && (clienteFilter === 'todos' || p.clienteId === clienteFilter)
   })
+  const pageSize = 5
+  const pageCount = Math.max(1, Math.ceil(displayProcessos.length / pageSize))
+  const paginatedProcessos = displayProcessos.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  useEffect(() => { setCurrentPage(1) }, [search, statusFilter, tribunalFilter, clienteFilter])
+  useEffect(() => { if (currentPage > pageCount) setCurrentPage(pageCount) }, [currentPage, pageCount])
   const activeFilterCount = [search.trim(), statusFilter !== 'todos', tribunalFilter !== 'todos', clienteFilter !== 'todos'].filter(Boolean).length
 
   const stats = [
-    { label: 'Total de Processos', value: allProcessos.length, description: 'Todos os processos cadastrados', tone: 'blue', icon: <Briefcase size={20} /> },
-    { label: 'Processos Ativos', value: allProcessos.filter((p) => p.status === 'ativo').length, description: 'Em andamento', tone: 'green', icon: <CircleCheck size={20} /> },
-    { label: 'Arquivados', value: allProcessos.filter((p) => p.status === 'arquivado').length, description: 'Processos arquivados', tone: 'orange', icon: <Archive size={20} /> },
-    { label: 'Encerrados', value: allProcessos.filter((p) => p.status === 'encerrado').length, description: 'Processos finalizados', tone: 'red', icon: <CircleX size={20} /> },
+    { label: 'Total de Processos', value: allProcessos.length, description: 'Todos os processos cadastrados', tone: 'blue', icon: <Briefcase size={17} /> },
+    { label: 'Processos Ativos', value: allProcessos.filter((p) => p.status === 'ativo').length, description: 'Em andamento', tone: 'green', icon: <CircleCheck size={17} /> },
+    { label: 'Arquivados', value: allProcessos.filter((p) => p.status === 'arquivado').length, description: 'Processos arquivados', tone: 'orange', icon: <Archive size={17} /> },
+    { label: 'Encerrados', value: allProcessos.filter((p) => p.status === 'encerrado').length, description: 'Processos finalizados', tone: 'red', icon: <CircleX size={17} /> },
   ]
 
   if (isCliente) {
@@ -501,23 +510,25 @@ export function ProcessosPage() {
         />
         <div className="kea-process-stats">
           {stats.map((stat) => (
-            <article key={stat.label} className={`kea-process-stat is-${stat.tone}`}>
+            <Card key={stat.label} className={`kea-process-stat is-${stat.tone}`}>
               <span className="kea-process-stat-icon">{stat.icon}</span>
               <div className="kea-process-stat-copy"><span>{stat.label}</span><strong>{isLoading || isError ? '—' : stat.value}</strong><small>{stat.description}</small></div>
               <span className="kea-process-stat-accent" />
-            </article>
+            </Card>
           ))}
         </div>
 
         <DataCard delay={0.2} className="kea-process-filter-card">
           <div className="kea-process-filters">
             <div className="kea-process-search">
-              <Search size={18} />
-              <input
+              <Search size={16} className="kea-process-search-icon" aria-hidden="true" />
+              <ShadcnInput
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por título, número, cliente, tribunal ou vara..."
                 aria-label="Buscar processos"
+                className="kea-process-search-input pl-10"
               />
             </div>
             <label className="kea-process-status-filter"><span>Status</span><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filtrar por status"><option value="todos">Todos</option><option value="ativo">Ativos</option><option value="arquivado">Arquivados</option><option value="encerrado">Encerrados</option></select></label>
@@ -536,7 +547,7 @@ export function ProcessosPage() {
               <div className="p-8"><EmptyState message="Nenhum processo encontrado" icon={<Briefcase size={28} className="text-slate-300" />} /></div>
             ) : (
               <AnimatePresence>
-                {displayProcessos.map((p, i) => {
+                {paginatedProcessos.map((p, i) => {
                   return (
                     <motion.div
                       key={p.id}
@@ -547,7 +558,7 @@ export function ProcessosPage() {
                     >
                       <div className="kea-process-record-main">
                         <div className="kea-process-identification">
-                          <span className="kea-process-folder"><FolderOpen size={21} /></span>
+                          <span className="kea-process-folder"><FolderOpen size={17} /></span>
                           <div className="kea-process-identification-copy">
                           <div className="flex items-center gap-2 flex-wrap mb-1">
                             <span className="text-xs font-mono text-indigo-500 dark:text-indigo-400">{p.numero}</span>
@@ -632,6 +643,13 @@ export function ProcessosPage() {
               </AnimatePresence>
             )}
           </div>
+          {!isLoading && !isError && displayProcessos.length > 0 && <Pagination aria-label="Paginação dos processos">
+            <PaginationContent>
+              <PaginationItem><PaginationPrevious href="#processos" onClick={(event) => { event.preventDefault(); setCurrentPage((page) => Math.max(1, page - 1)) }} aria-disabled={currentPage === 1} /></PaginationItem>
+              {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => <PaginationItem key={page}><PaginationLink href="#processos" isActive={currentPage === page} onClick={(event) => { event.preventDefault(); setCurrentPage(page) }}>{page}</PaginationLink></PaginationItem>)}
+              <PaginationItem><PaginationNext href="#processos" onClick={(event) => { event.preventDefault(); setCurrentPage((page) => Math.min(pageCount, page + 1)) }} aria-disabled={currentPage === pageCount} /></PaginationItem>
+            </PaginationContent>
+          </Pagination>}
         </DataCard>
       </div>
 
@@ -642,8 +660,19 @@ export function ProcessosPage() {
           onClose={close}
           closeOnBackdrop={Boolean(editing)}
           size="lg"
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button variant="secondary" type="button" onClick={close}>Cancelar</Button>
+              <div className="flex gap-2">
+                {activeStep > 0 && <Button variant="secondary" type="button" onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Voltar</Button>}
+                {activeStep < PROCESS_STEPS.length - 1
+                  ? <Button type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
+                  : <Button type="submit" form="processo-form" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
+              </div>
+            </div>
+          }
         >
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form id="processo-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <nav aria-label="Etapas do processo" className="grid grid-cols-4 gap-2">
               {PROCESS_STEPS.map((step, index) => <button key={step.title} type="button" disabled={index > activeStep} onClick={() => setActiveStep(index)} className={`rounded-lg px-2 py-2 text-left text-xs transition-colors ${index === activeStep ? 'bg-indigo-600 text-white' : index < activeStep ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`}>
                 <span className="block font-semibold">{index + 1}. {step.title}</span>
@@ -793,15 +822,6 @@ export function ProcessosPage() {
               </div>
             </div>
             </>}
-            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-white/95 px-4 pb-2 pt-3 backdrop-blur dark:border-indigo-950/40 dark:bg-slate-800/95 sm:-mx-6 sm:px-6">
-              <Button variant="secondary" type="button" onClick={close}>Cancelar</Button>
-              <div className="flex gap-2">
-                {activeStep > 0 && <Button variant="secondary" type="button" onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Voltar</Button>}
-                {activeStep < PROCESS_STEPS.length - 1
-                  ? <Button type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
-                  : <Button type="submit" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
-              </div>
-            </div>
           </form>
         </Modal>
       )}

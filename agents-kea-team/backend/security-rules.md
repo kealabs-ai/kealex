@@ -1,0 +1,3 @@
+# Backend — segurança
+
+Autenticação não equivale a autorização. Derive tenant e ator dos claims validados; confira associação, papel e permissão no serviço e no recurso. Negue por padrão. Filtre toda leitura, alteração, exclusão e download por tenant e ownership conforme regra. Proteja rotas M2M com segredo dedicado e rotação. Não registre tokens, credenciais, payloads de documentos, PII ou dados de pagamento. Validar uploads por tamanho, tipo e assinatura; armazenar com chave privada opaca. SQL parametrizado/ORM, erros genéricos ao cliente, logs mínimos. Trate callbacks/webhooks com autenticação e idempotência.
