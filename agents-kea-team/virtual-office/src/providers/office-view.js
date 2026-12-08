@@ -1,0 +1,112 @@
+const vscode = require('vscode')
+const path = require('node:path')
+const { AGENTS } = require('../core/agents.cjs')
+const { toJSON } = require('../core/event-protocol.cjs')
+
+class OfficeViewProvider {
+  constructor(extensionUri, state, history) {
+    this.extensionUri = extensionUri
+    this.state = state
+    this.history = history
+    this.codexResponse = null
+    this.views = new Set()
+    this.disposables = []
+    this.fullscreenPanel = null
+    this.executionBusy = false
+    this.queueCount = 0
+  }
+
+  resolveWebviewView(view) {
+    view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'webview'), vscode.Uri.joinPath(this.extensionUri, 'assets', 'icons')] }
+    view.webview.html = this.html(view.webview)
+    this.views.add(view.webview)
+    const receive = view.webview.onDidReceiveMessage((message) => message?.type === 'ready' ? this.publishOne(view.webview) : this.onMessage(message))
+    const dispose = view.onDidDispose(() => { this.views.delete(view.webview); receive.dispose() })
+    this.disposables.push(dispose)
+    this.publishOne(view.webview)
+  }
+
+  html(webview) {
+    const script = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'app.js'))
+    const style = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'styles.css'))
+    const agentStyle = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'agents.css'))
+    const logo = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'assets', 'icons', 'kealex.png'))
+    const nonce = require('node:crypto').randomBytes(18).toString('base64')
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="kea-logo" content="${logo}"><link rel="stylesheet" href="${style}"><link rel="stylesheet" href="${agentStyle}"><title>Kea Virtual Office - Lab de Passos</title></head><body><div id="root" aria-live="polite"></div><script nonce="${nonce}" src="${script}"></script></body></html>`
+  }
+
+  publishOne(webview) {
+    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount })
+    if (this.codexResponse) webview.postMessage({ type: 'codex-response', ...this.codexResponse })
+  }
+
+  publishCodexResponse(text, status, executionId) {
+    this.codexResponse = { text: String(text || '').slice(0, 40000), status, executionId }
+    const payload = { type: 'codex-response', ...this.codexResponse }
+    for (const view of this.views) view.postMessage(payload)
+  }
+
+  publish() {
+    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount })
+  }
+
+  toggleFullscreen() {
+    if (this.fullscreenPanel) {
+      const panel = this.fullscreenPanel
+      this.fullscreenPanel = null
+      panel.dispose()
+      vscode.commands.executeCommand('keaTeam.virtualOffice.focus')
+      return
+    }
+    const panel = vscode.window.createWebviewPanel('keaTeam.officeFullscreen', 'Kea Virtual Office', vscode.ViewColumn.Active, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'webview'), vscode.Uri.joinPath(this.extensionUri, 'assets', 'icons')],
+    })
+    this.fullscreenPanel = panel
+    panel.webview.html = this.html(panel.webview)
+    this.views.add(panel.webview)
+    const receive = panel.webview.onDidReceiveMessage((message) => message?.type === 'ready' ? this.publishOne(panel.webview) : this.onMessage(message))
+    panel.onDidDispose(() => {
+      this.views.delete(panel.webview)
+      receive.dispose()
+      if (this.fullscreenPanel === panel) this.fullscreenPanel = null
+    })
+    this.publishOne(panel.webview)
+  }
+
+  onMessage(message) {
+    if (!message || typeof message !== 'object') return
+    if (message.type === 'open-agent' && AGENTS.some((agent) => agent.id === message.agentId)) {
+      const agent = this.state.agents.get(message.agentId)
+      vscode.window.showInformationMessage(`${agent.name} · ${agent.specialty} · ${agent.status}`)
+    }
+    if (message.type === 'execute-prompt') {
+      if (typeof message.prompt === 'string' && message.prompt.length <= 20000) vscode.commands.executeCommand('keaTeam.executePrompt', message.prompt)
+      else if (message.prompt === undefined) vscode.commands.executeCommand('keaTeam.executePrompt')
+      else vscode.window.showWarningMessage('O prompt precisa ter até 20.000 caracteres.')
+    }
+    if (message.type === 'create-activity') {
+      if (typeof message.title !== 'string' || message.title.length > 180 ||
+          (message.agentId !== '' && !AGENTS.some((agent) => agent.id === message.agentId))) {
+        vscode.window.showWarningMessage('Informe uma atividade válida e escolha um agente disponível.')
+      } else vscode.commands.executeCommand('keaTeam.createActivity', { title: message.title, agentId: message.agentId || undefined })
+    }
+    if (message.type === 'run-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) vscode.commands.executeCommand('keaTeam.runActivity', message.taskId)
+    if (message.type === 'run-all-activities') vscode.commands.executeCommand('keaTeam.runAllActivities')
+    if (message.type === 'remove-event' && typeof message.eventId === 'string' && message.eventId.length <= 100) {
+      vscode.commands.executeCommand('keaTeam.removeActivityEvent', message.eventId)
+    }
+    if (message.type === 'clear-activity-events') vscode.commands.executeCommand('keaTeam.clearActivityEvents')
+    if (message.type === 'maximize') this.toggleFullscreen()
+    if (message.type === 'demo') vscode.commands.executeCommand('keaTeam.demoMode')
+    if (message.type === 'open-history') vscode.commands.executeCommand('keaTeam.showHistory')
+    if (message.type === 'stop') vscode.commands.executeCommand('keaTeam.stopExecution')
+    if (message.type === 'export-history') vscode.commands.executeCommand('keaTeam.exportHistory')
+    if (message.type === 'clear-history') vscode.commands.executeCommand('keaTeam.clearHistory')
+  }
+
+  dispose() { this.disposables.forEach((item) => item.dispose()); this.fullscreenPanel?.dispose(); this.views.clear() }
+}
+
+module.exports = { OfficeViewProvider }

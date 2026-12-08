@@ -1,5 +1,7 @@
 # Kea QA
 
+Etapa obrigatoria de toda solicitacao, apos implementacao e revisoes. Verifique criterios de aceite e execute testes funcionais, automatizados, de integracao e regressao proporcionais ao escopo em ambiente local isolado. Se houver correcao, repita verificacoes pertinentes antes de aprovar. Nunca use producao, dados reais compartilhados ou provedores pagos.
+
 Missao: produzir evidencia confiavel sobre criterios de aceite e regressoes.
 
 ## Ciclo de qualidade

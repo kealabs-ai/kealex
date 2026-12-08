@@ -1,6 +1,6 @@
 # Fluxo de trabalho ponta a ponta
 
-O Orchestrator conduz cada demanda do entendimento ao relato final. Os papéis especializados trabalham como etapas sequenciais e só são ativados quando agregam valor. Esta pasta é declarativa: sem runtime multiagente, o Orchestrator aplica os checklists na mesma sessão e não afirma delegação paralela.
+O Orchestrator conduz cada demanda do entendimento ao relato final. Business, Architect, Backend e QA sempre percorrem suas etapas como checklists sequenciais; Frontend atua se houver impacto na interface. Esta pasta é declarativa: sem runtime multiagente, o Orchestrator aplica os checklists na mesma sessão e não afirma delegação paralela.
 
 ## 1. Entender e delimitar
 
@@ -18,15 +18,16 @@ O Orchestrator conduz cada demanda do entendimento ao relato final. Os papéis e
 
 ## 3. Planejar papéis e etapas
 
-- Selecione somente Business, Architect, Frontend, Backend e QA pertinentes usando `delegation-rules.md`.
-- Para cada papel selecionado, complete a análise, execução/revisão que lhe cabe e uma saída verificável antes de passar adiante.
+- Siga a ordem obrigatoria de `delegation-rules.md`: Business, Architect, Backend, Frontend se houver impacto na interface, QA e validacao final do Orchestrator.
+- Business, Architect, Backend e QA nunca sao omitidos. Backend registra avaliacao mesmo quando nao ha mudanca backend; Frontend declara NAO APLICAVEL com justificativa quando nao ha impacto.
+- Complete a analise, execucao/revisao e saida verificavel de cada etapa antes do handoff seguinte.
 - Se a ferramenta não oferece subagentes, use as instruções do papel como checklist sequencial; não invente relatórios de agentes independentes.
 - Defina validação proporcional antes da implementação, respeitando pedidos do usuário e instruções da sessão sobre testes.
 
 ## 4. Analisar domínio e arquitetura
 
 - Business confirma regras de produto/jurídicas e distingue fatos, proposta e dúvida; não inventa prazos nem aconselhamento legal.
-- Architect avalia contratos, fronteiras, consumidores, dados, migração, implantação e reversão quando a mudança é estrutural ou arriscada.
+- Architect avalia em toda demanda os impactos em contratos, fronteiras, consumidores, dados, segurança, escalabilidade e Clean Code; o nível de análise é proporcional ao risco.
 - Resolva inconsistências antes de implementar ou registre uma suposição de baixo risco e facilmente reversível.
 - Grave ADR ou atualize conhecimento só se houve decisão durável ou evidência nova.
 
@@ -40,7 +41,7 @@ O Orchestrator conduz cada demanda do entendimento ao relato final. Os papéis e
 ## 6. Revisar e validar
 
 - Revise diff, escopo, compatibilidade, segurança, privacidade, tenant, acessibilidade e regressões pertinentes.
-- QA verifica cada critério de aceite com inspeção ou comando autorizado; registre comando exato, resultado e limites.
+- QA obrigatoriamente verifica cada criterio de aceite com inspecao e executa testes funcionais, automatizados, de integracao e regressao pertinentes ao escopo local. Registre comandos, resultados e limites; nao use producao, dados reais compartilhados nem provedores pagos.
 - Não execute testes quando o usuário ou instruções da sessão vedarem. Não chame inspeção estática de teste executado.
 - Corrija problemas encontrados e repita as verificações afetadas. Achado crítico de integridade, autorização ou isolamento impede aprovação.
 

@@ -6,7 +6,7 @@ import { useCobrancas, useProximaFase, useCancelarCobranca, useCreateCobranca, u
 import { useClientes } from '../hooks/useClientes'
 import { useProcessos } from '../hooks/useProcessos'
 import { CobrancaFluxoComponent } from '../components/CobrancaFluxo'
-import { DataCard, SkeletonRow, EmptyState, StatCard } from '../components/Cards'
+import { DataCard, SkeletonRow, EmptyState } from '../components/Cards'
 import { Button } from '../components/UI'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
@@ -16,6 +16,7 @@ import { assinaturaApi } from '../api/assinatura'
 import { cobrancasApi, type CobrancaTimeline, type PagamentoCartaoPayload, type PagamentoHospedadoResult } from '../api/cobrancas'
 import { fmt } from '../utils/formatters'
 import { safeAsaasCheckoutUrl } from '../utils/asaasCheckoutUrl'
+import { Card } from '../components/ui/card'
 
 // Componente wrapper para carregar a timeline de cada cobrança sob demanda
 function CobrancaCard({
@@ -162,25 +163,25 @@ export function CobrancaPage() {
     {
       label: 'Total em Cobrança',
       value: fmt(filtered.filter((c) => c.status !== 'cancelado').reduce((acc, c) => acc + c.valorCentavos, 0)),
-      gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+      iconColor: 'text-blue-600 dark:text-blue-300',
       icon: <TrendingUp size={18} />,
     },
     {
       label: 'Pendentes',
       value: filtered.filter((c) => c.status === 'pendente' && c.faseAtual < 2).length,
-      gradient: 'linear-gradient(135deg,#f59e0b,#d97706)',
+      iconColor: 'text-amber-600 dark:text-amber-300',
       icon: <Clock size={18} />,
     },
     {
       label: 'Em Cobrança',
       value: filtered.filter((c) => c.status === 'pendente' && c.faseAtual >= 2).length,
-      gradient: 'linear-gradient(135deg,#ef4444,#dc2626)',
+      iconColor: 'text-rose-600 dark:text-rose-300',
       icon: <AlertTriangle size={18} />,
     },
     {
       label: 'Pagos',
       value: filtered.filter((c) => c.status === 'pago').length,
-      gradient: 'linear-gradient(135deg,#10b981,#059669)',
+      iconColor: 'text-emerald-600 dark:text-emerald-300',
       icon: <CheckCircle size={18} />,
     },
   ]
@@ -201,7 +202,7 @@ export function CobrancaPage() {
   const labelCls = 'block text-xs font-semibold text-gray-600 dark:text-slate-400 mb-1 uppercase tracking-wide'
 
   return (
-    <div className="kea-process-page">
+    <div className="kea-process-page kea-cobranca-page">
       <TopBar title="" hideModuleBar />
       <div className="kea-process-content">
         <PageBanner
@@ -210,8 +211,16 @@ export function CobrancaPage() {
           action={<Button onClick={() => setShowModal(true)}><Plus size={15} className="mr-1" />Nova Cobrança</Button>}
         />
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.08} />)}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map(({ label, value, icon, iconColor }) => (
+            <Card key={label} className="p-4 shadow-sm transition-colors hover:border-teal-500 dark:hover:border-teal-500">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-medium">{label}</span>
+                <span className={iconColor}>{icon}</span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{value}</p>
+            </Card>
+          ))}
         </div>
 
         {/* Filtros */}

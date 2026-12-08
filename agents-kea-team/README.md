@@ -4,11 +4,11 @@ Time interno de apoio ao desenvolvimento Kealex. Os arquivos desta pasta sao ins
 
 ## Como conduzir uma demanda
 
-1. Comece em `orchestrator/AGENT.md` e siga `orchestrator/workflow.md` do entendimento ao fechamento.
+1. Comece em `orchestrator/AGENT.md` e siga `orchestrator/workflow.md` do entendimento ao fechamento. Business, Architect, Backend e QA sao obrigatorios; Frontend e obrigatorio quando houver impacto na interface.
 2. Consulte `knowledge/project-map.md`, o `AGENTS.md` do repositorio e as instrucoes locais da area afetada.
-3. Escolha somente os papeis pertinentes com `orchestrator/delegation-rules.md`. Cada papel ativado deve analisar sua parte, produzir uma saida verificavel e revisar o resultado da etapa que lhe compete.
+3. Siga `orchestrator/delegation-rules.md` e complete cada handoff na ordem definida. Backend sempre avalia impacto; se nao houver implementacao necessaria, registre a conclusao. Frontend nao aplicavel exige justificativa explicita.
 4. Sem runtime de subagentes, o Orchestrator percorre os checklists na mesma sessao e relata essa execucao como sequencial. Nunca alegue paralelismo ou parecer independente que nao ocorreu.
-5. Implemente, revise e valide conforme escopo, autorizacao e instrucoes do usuario. Nao execute testes sem pedido explicito. Nao faca deploy nem operacao destrutiva por inferencia.
+5. Implemente, revise e valide conforme escopo. QA obrigatoriamente executa verificacoes locais proporcionais; nao use producao, dados reais compartilhados ou provedores pagos. Nao faca deploy nem operacao destrutiva por inferencia.
 6. Feche com arquivos alterados, criterios atendidos, decisoes, evidencias, limitacoes, riscos, pendencias e status verdadeiro.
 
 ## Etapas comuns

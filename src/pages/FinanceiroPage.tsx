@@ -267,34 +267,34 @@ export function FinanceiroPage() {
             {/* Linha 2: Previsões */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               {/* Previsão 3 meses */}
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm dark:border-indigo-900 dark:bg-indigo-950/30">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Previsão 3 meses</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Previsão 3 meses</p>
                     <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{fmt(kpis.previsao3m)}</p>
                   </div>
                   <div className="flex items-center">
-                    <TrendingUp size={20} className="text-indigo-600 dark:text-indigo-300" />
+                    <TrendingUp size={20} className="text-blue-600 dark:text-blue-300" />
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-indigo-700 dark:text-indigo-300">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <Zap size={13} />
                   <span>Média mensal recebida nos últimos 6 meses: {fmt(kpis.mediaReceitaMensal)}</span>
                 </div>
               </div>
 
               {/* Previsão 6 meses */}
-              <div className="rounded-xl border border-teal-200 bg-teal-50 p-5 shadow-sm dark:border-teal-900 dark:bg-teal-950/30">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">Previsão 6 meses</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Previsão 6 meses</p>
                     <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{fmt(kpis.previsao6m)}</p>
                   </div>
                   <div className="flex items-center">
-                    <BarChart2 size={20} className="text-teal-600 dark:text-teal-300" />
+                    <BarChart2 size={20} className="text-emerald-600 dark:text-emerald-300" />
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-teal-700 dark:text-teal-300">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <Activity size={13} />
                   <span>{kpis.processosTotal} processos na carteira</span>
                 </div>

@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Kea Virtual Office",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/agents-kea-team/virtual-office"],
+      "outFiles": ["${workspaceFolder}/agents-kea-team/virtual-office/src/**/*.js"]
+    }
+  ]
+}

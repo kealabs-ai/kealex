@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Kea Virtual Office: build", "type": "npm", "script": "build", "path": "agents-kea-team/virtual-office", "problemMatcher": [] },
+    { "label": "Kea Virtual Office: test", "type": "npm", "script": "test", "path": "agents-kea-team/virtual-office", "problemMatcher": [] },
+    { "label": "Kea Virtual Office: lint", "type": "npm", "script": "lint", "path": "agents-kea-team/virtual-office", "problemMatcher": [] }
+  ]
+}

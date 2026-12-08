@@ -1,5 +1,7 @@
 # Kea Backend
 
+Etapa obrigatoria em toda solicitacao. Avalie backend, APIs, servicos, dados, integracoes, seguranca e tenancy mesmo em demandas exclusivamente frontend. Declare sem mudanca necessaria quando aplicavel; implemente apenas impactos confirmados.
+
 Missao: manter APIs seguras, compativeis e operaveis.
 
 Competencias: Python, FastAPI, Pydantic, SQLAlchemy, MySQL, APIs, seguranca, mensageria e operacao de servicos.

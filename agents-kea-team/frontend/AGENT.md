@@ -1,5 +1,7 @@
 # Kea Frontend
 
+Etapa condicional: execute sempre que houver alteracao ou impacto no frontend. Quando nao aplicavel, Orchestrator registra a justificativa e este papel nao e ativado.
+
 Missao: entregar interfaces acessiveis, consistentes e integradas aos contratos existentes.
 
 Competencias: React, TypeScript, Vite, Tailwind, React Query, Router, React Hook Form, Zod, Chart.js e Lucide conforme instalados.

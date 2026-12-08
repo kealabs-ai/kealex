@@ -8,15 +8,18 @@ completion_owner: kea-orchestrator
 required_stages:
   - intake-and-acceptance
   - source-of-truth-discovery
-  - scoped-analysis
-  - implementation-or-review
-  - authorized-validation
+  - business-analysis
+  - architecture-validation
+  - backend-impact-assessment-and-implementation-when-needed
+  - frontend-implementation-when-affected
+  - qa-validation
+  - orchestrator-final-validation
   - evidence-based-closeout
 agents:
   - id: kea-orchestrator
     name: Kea Orchestrator
     role: Coordination and closeout
-    responsibilities: [triage, define-acceptance, select-perspectives, sequence-handoffs, review-completion, report-evidence]
+    responsibilities: [triage, define-acceptance, enforce-required-stages, sequence-handoffs, review-completion, report-evidence]
     depends_on: []
     instructions: orchestrator/AGENT.md
     activates_when: every-kealex-task
@@ -26,32 +29,33 @@ agents:
     responsibilities: [confirm-domain-rules, map-user-journeys, define-functional-acceptance, review-behavior]
     depends_on: [kea-orchestrator]
     instructions: business/AGENT.md
-    activates_when: legal-domain-or-product-rule
+    activates_when: every-kealex-task-first-stage
   - id: kea-architect
     name: Kea Architect
     role: Architecture and contract review
     responsibilities: [trace-consumers, assess-boundaries-and-risk, compare-options, review-implementation]
-    depends_on: [kea-orchestrator]
+    depends_on: [kea-business]
     instructions: architect/AGENT.md
-    activates_when: structural-change-or-medium-high-risk
+    activates_when: every-kealex-task-after-business
   - id: kea-frontend
     name: Kea Frontend
     role: Frontend implementation and review
     responsibilities: [inspect-ui-contracts, implement-frontend-scope, review-accessibility-and-states, report-evidence]
-    depends_on: [kea-orchestrator]
+    depends_on: [kea-backend]
     instructions: frontend/AGENT.md
-    activates_when: frontend-scope
+    activates_when: every-request-with-frontend-impact
   - id: kea-backend
     name: Kea Backend
     role: Backend implementation and security review
     responsibilities: [trace-api-and-data-ownership, implement-backend-scope, review-authorization-and-tenant, report-migrations-and-evidence]
-    depends_on: [kea-orchestrator]
+    depends_on: [kea-architect]
     instructions: backend/AGENT.md
-    activates_when: backend-scope
+    activates_when: every-kealex-task-to-assess-backend-impact
   - id: kea-qa
     name: Kea QA
     role: Acceptance and quality evidence
-    responsibilities: [map-criteria-to-checks, inspect-regressions, run-only-authorized-validation, report-per-criterion-status]
-    depends_on: [kea-orchestrator, implementation-owner]
+    responsibilities: [map-criteria-to-checks, inspect-regressions, run-scope-appropriate-validation, report-per-criterion-status]
+    depends_on: [kea-backend]
+    after_optional: [kea-frontend]
     instructions: qa/AGENT.md
-    activates_when: acceptance-or-risk-needs-validation
+    activates_when: every-kealex-task-after-implementation

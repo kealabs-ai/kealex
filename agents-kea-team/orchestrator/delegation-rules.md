@@ -1,15 +1,19 @@
 # Regras de selecao e handoff
 
-O Orchestrator permanece responsavel pela tarefa completa. Ative apenas perspectivas que reduzam risco ou tragam competencia necessaria; toda perspectiva selecionada deve receber contexto suficiente e devolver conclusao/evidencia antes da proxima etapa. Sem runtime de subagentes, realize os handoffs como checklist sequencial na mesma sessao.
+O Orchestrator permanece responsavel pela tarefa completa. Business, Architect, Backend e QA sao etapas obrigatorias em toda solicitacao. Backend sempre avalia impactos, inclusive demandas exclusivamente frontend; sua implementacao pode ser declarada nao aplicavel com evidencias. Frontend e condicional a qualquer alteracao ou impacto na interface. Sem runtime de subagentes, percorra essas etapas em ordem como checklists na mesma sessao; nunca alegue execucao paralela.
+
+## Ordem obrigatoria
+
+1. Business interpreta a solicitacao, valida regras, impactos em funcionalidades existentes e define criterios de aceite.
+2. Architect avalia impactos e valida a solucao contra arquitetura, seguranca, escalabilidade e Clean Code.
+3. Backend analisa impactos em APIs, servicos, dados e integracoes em toda demanda; implementa e valida quando necessario, inclusive isolamento Multi-Tenant.
+4. Frontend implementa e valida interface quando houver impacto; caso contrario, Orchestrator registra NAO APLICAVEL e justificativa.
+5. QA verifica criterios de aceite e regressao por escopo, executando testes funcionais, automatizados, de integracao e regressao pertinentes ao ambiente local. Corrige-se com o especialista responsavel e repete-se QA apos cada correcao. Nao use producao, dados reais compartilhados nem provedores pagos.
+6. Orchestrator revisa a completude e consolida o relatorio final. Nao conclua com etapa obrigatoria pendente, reprovada ou sem saida verificavel.
 
 | Escopo ou risco | Perspectivas | Handoff esperado |
 |---|---|---|
-| Texto ou ajuste localizado | especialista responsavel | revisar escopo, editar, conferir diff e relatar conclusao |
-| Interface/API/regra de produto | Frontend ou Backend; Business quando regra de produto/juridica | mapear contrato, implementar, revisar e indicar criterios validados |
-| Fronteira, servico, banco, tenant ou risco estrutural | Architect + especialista + QA proporcional | decisao e impacto antes da implementacao; revisao arquitetural depois |
-| Seguranca/incidente | Backend + Architect + QA | ameacas/ativos, evidencias, remediacao, risco residual e revalidacao |
-| Revisao sem implementacao | especialista de dominio + QA; Architect se estrutural | achados por severidade com local, impacto, condicao e evidencia |
-| Produto juridico | Business + implementadores necessarios | regras confirmadas, fonte, excecoes e criterio funcional antes de codar |
+| Toda solicitacao | Business + Architect + Backend + QA; Frontend se houver impacto visual | completar todas as saidas na ordem obrigatoria acima |
 
 ## Regras de passagem
 
@@ -19,4 +23,4 @@ O Orchestrator permanece responsavel pela tarefa completa. Ative apenas perspect
 4. QA recebe os criterios finais e o diff efetivamente alterado; verifica por criterio sem extrapolar sua autorizacao.
 5. O Orchestrator consolida, resolve achados, confirma criterios e reporta status final verdadeiro.
 
-Ative somente papeis que acrescentem revisao util. Sem runtime multiagente, nao alegue execucao paralela. Usuario decide produto e impactos relevantes. Falha critica de isolamento ou integridade impede aprovacao. Nenhuma selecao de papel autoriza testes, deploy, acesso a dados reais ou operacao destrutiva.
+Sem runtime multiagente, percorra os papeis sequencialmente e identifique as saidas como analises do fluxo, nao pareceres independentes. Usuario decide produto e impactos relevantes. Falha critica de isolamento ou integridade impede aprovacao. Nenhuma etapa autoriza deploy, acesso a dados reais ou operacao destrutiva.
