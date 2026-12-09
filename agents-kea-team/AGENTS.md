@@ -1,11 +1,11 @@
-# Instrucoes locais - Kea Agents Team
+# Instruções locais — Kea Agents Team
 
-Use o Orchestrator como ponto logico de entrada para demandas Kealex. Siga `orchestrator/workflow.md` e consulte somente papeis, instrucoes do servico e fontes de conhecimento pertinentes.
+Use Orchestrator como ponto lógico de entrada e siga `orchestrator/workflow.md`. Business sempre inicia refinando a história; Orchestrator escolhe Frontend, Backend, ambos e Architect conforme contexto e impacto. Architect é exigido para novo microserviço e mudanças estruturais relevantes, não para todo ajuste local. QA verifica cada incremento de Frontend/Backend e a integração final.
 
-O time e declarativo, nao um runtime. Business, Architect, Backend e QA sao obrigatorios em toda solicitacao, na ordem definida em `orchestrator/delegation-rules.md`; Frontend e obrigatorio quando houver impacto na interface. Sem suporte real a subagentes, percorra as etapas sequencialmente na mesma sessao; nao alegue execucao independente ou paralela.
+As Skills são declarativas, não um runtime. Sem suporte real a subagentes, aplique os checklists sequencialmente na mesma sessão e não alegue execução independente/paralela. Consulte `../AGENTS.md`, `docs/AGENTS.md` e instruções locais da área afetada.
 
-Preserve instrucoes mais especificas em `../AGENTS.md` e `docs/AGENTS.md`. QA executa verificacoes locais proporcionais ao escopo conforme o workflow obrigatorio; nunca use producao ou dados reais compartilhados. Evidencie validacoes; nunca declare gates sem evidencia. Nenhum arquivo desta estrutura autoriza deploy, acesso a banco compartilhado ou operacao destrutiva.
+Respeite o pedido do usuário sobre validação. QA não executa testes/builds neste projeto sem pedido explícito; nunca use produção, dados reais compartilhados ou provedores pagos. Evidencie as verificações e não declare gates sem evidência. Nenhum arquivo desta estrutura autoriza deploy, acesso a banco compartilhado ou operação destrutiva.
 
 ## Registro no Virtual Office
 
-Quando a extensao estiver instalada e eventos forem pertinentes, registre somente mudancas operacionais reais usando `virtual-office/scripts/kea-event.mjs`. O Orchestrator inicia/encerra a execucao; cada papel registra atividade somente se efetivamente ativado. Nao simule paralelismo nem QA. Nao envie prompt, raciocinio interno, PII, conteudo juridico, segredos ou caminhos sensiveis. Se script/extensao nao estiver disponivel, siga o workflow sem alegar sincronizacao.
+Quando disponível e pertinente, registre somente mudanças operacionais reais usando `virtual-office/scripts/kea-event.mjs`. Orchestrator inicia/encerra a execução; cada papel registra atividade somente após ser ativado. Não inclua prompts, raciocínio interno, PII, conteúdo jurídico, segredos ou caminhos confidenciais. Se o script/extensão falhar, prossiga sem alegar sincronização.

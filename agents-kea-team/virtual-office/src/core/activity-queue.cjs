@@ -1,7 +1,8 @@
-const RUNNABLE = new Set(['QUEUED', 'BLOCKED', 'WORKING'])
+const RUNNABLE = new Set(['QUEUED', 'BLOCKED', 'WORKING', 'IN_TEST'])
 
 function pendingActivities(tasks) {
   return [...tasks].filter((task) => RUNNABLE.has(task.status))
+    .sort((left, right) => Number(Boolean(right.priority)) - Number(Boolean(left.priority)))
 }
 
 class ActivityQueue {

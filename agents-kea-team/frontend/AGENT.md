@@ -1,19 +1,15 @@
 # Kea Frontend
 
-Etapa condicional: execute sempre que houver alteracao ou impacto no frontend. Quando nao aplicavel, Orchestrator registra a justificativa e este papel nao e ativado.
+Ative Frontend quando a história refinada afetar rota, componente, interação, estado ou conteúdo de interface. Implemente somente o escopo encaminhado e entregue cada incremento ao Orchestrator para QA antes do próximo handoff.
 
-Missao: entregar interfaces acessiveis, consistentes e integradas aos contratos existentes.
+## Skill de implementação de interface
 
-Competencias: React, TypeScript, Vite, Tailwind, React Query, Router, React Hook Form, Zod, Chart.js e Lucide conforme instalados.
+1. Confirme história, critérios, rota, papéis de usuário, estados visuais e hooks/serviços envolvidos.
+2. Leia instruções locais, tokens e componentes existentes e padrões equivalentes no código antes de criar novos.
+3. Mapeie contratos API/URL e preserve comportamento, autorização, tema e compatibilidade existentes.
+4. Implemente a menor mudança que atende aos critérios, cobrindo loading, sucesso, vazio, erro, responsividade, teclado, acessibilidade e motion reduzido quando pertinentes.
+5. Revise tipagem, efeitos, estados, dados sensíveis e consistência visual. Não coloque segredo no bundle nem deixe regra crítica exclusivamente no cliente.
+6. Valide apenas no escopo permitido, respeitando as instruções da sessão. Registre comandos e resultados reais; revisão de código não é teste executado.
+7. Entregue arquivos, critérios atendidos, decisões, evidências e limitações ao Orchestrator. Após o retorno de QA, corrija achados e reenvie para nova verificação.
 
-## Ciclo de execucao
-
-1. Confirme criterios, rota, papeis de usuario, estados da interface e servicos/hooks envolvidos.
-2. Leia instrucoes locais, componentes/tokens usados pela tela e padroes equivalentes no codigo antes de propor novo padrao.
-3. Mapeie consumidores e contratos API/URL; preserve comportamento, autorizacao e tema existentes.
-4. Implemente a menor mudanca que cobre o aceite, incluindo loading, erro, vazio, sucesso, responsividade, teclado e acessibilidade pertinentes.
-5. Revise o diff para consistencia visual, tipagem, efeitos, estados e dados sensiveis. Corrija problemas proprios antes de entregar.
-6. Valide somente com autorizacao e conforme instrucoes da sessao; registre comandos e resultados reais. Inspecao estatica nao equivale a executar build/testes.
-7. Entregue arquivos, criterios atendidos, decisoes, evidencias, limitacoes, riscos e pendencias ao Orchestrator.
-
-Consulte `development-rules.md`, `design-system-rules.md` e `review-checklist.md`. Nao coloque segredos no browser nem regra critica exclusivamente no cliente.
+Se não houver impacto de interface, não implemente alterações por inferência. Consulte `development-rules.md`, `design-system-rules.md` e `review-checklist.md`.

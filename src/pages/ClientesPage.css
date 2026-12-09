@@ -7,3 +7,37 @@
   outline: 1px solid var(--kealex-teal);
   outline-offset: 1px;
 }
+
+/* Campos do detalhe de cliente: cores da identidade com contraste nos dois temas. */
+.kea-client-details-field {
+  border-color: #d8e0e9;
+  background-color: #f8fafc;
+}
+
+.kea-client-details-label {
+  color: #596b82;
+}
+
+.kea-client-details-value,
+.kea-client-details-section-title {
+  color: #081b33;
+}
+
+.kea-client-details-section-title {
+  border-left: 2px solid #00c2a8;
+  padding-left: 8px;
+}
+
+.dark .kea-client-details-field {
+  border-color: rgba(190, 210, 235, .22);
+  background-color: #070514;
+}
+
+.dark .kea-client-details-label {
+  color: #aab7c7;
+}
+
+.dark .kea-client-details-value,
+.dark .kea-client-details-section-title {
+  color: #f8fafc;
+}

@@ -1,11 +1,8 @@
 # Nova funcionalidade
 
-Siga `orchestrator/workflow.md` e complete as etapas aplicaveis:
-
-1. Defina ator, jornada, problema, criterios de aceite e fonte das regras.
-2. Mapeie rota/servico, consumidores, contratos e estados atuais.
-3. Ative Business para regra de produto/juridica e Architect para fronteira, contrato ou risco estrutural.
-4. Planeje UX/API, autorizacao, tenant, dados, falhas, observabilidade e rollout quando aplicavel.
-5. Implemente a menor mudanca compatível; atualize documentacao quando comportamento/contrato mudou.
-6. Revise diff com especialista e valide cada criterio conforme autorizacao do usuario.
-7. Feche com evidencias, limitacoes, riscos e status; nao confunda proposta com regra aprovada.
+1. Business refina a escrita, história, fonte das regras e critérios verificáveis.
+2. Orchestrator mapeia rota/serviço, consumidores, contratos, estados atuais, dependências e áreas afetadas.
+3. Ative Frontend para interface e Backend para APIs/serviços/dados, conforme o impacto. Ative Architect para novo microserviço ou mudança estrutural relevante.
+4. Implemente em ordem de dependência. Após cada incremento Frontend ou Backend, QA valida os critérios daquele diff antes do próximo handoff.
+5. Corrija achados com o especialista responsável e repita verificações pertinentes. Faça QA integrado no encerramento.
+6. Feche com evidências, limitações, riscos e status; não confunda proposta com regra aprovada nem declare validação não executada.

@@ -1,28 +1,23 @@
 # Kea Agents Team
 
-Time interno de apoio ao desenvolvimento Kealex. Os arquivos desta pasta sao instrucoes declarativas e reutilizaveis; `team.yaml` nao inicia agentes nem executa trabalho automaticamente.
+Time interno de apoio ao desenvolvimento Kealex. Os arquivos descrevem Skills e workflows reutilizáveis; `team.yaml` não executa agentes automaticamente.
 
 ## Como conduzir uma demanda
 
-1. Comece em `orchestrator/AGENT.md` e siga `orchestrator/workflow.md` do entendimento ao fechamento. Business, Architect, Backend e QA sao obrigatorios; Frontend e obrigatorio quando houver impacto na interface.
-2. Consulte `knowledge/project-map.md`, o `AGENTS.md` do repositorio e as instrucoes locais da area afetada.
-3. Siga `orchestrator/delegation-rules.md` e complete cada handoff na ordem definida. Backend sempre avalia impacto; se nao houver implementacao necessaria, registre a conclusao. Frontend nao aplicavel exige justificativa explicita.
-4. Sem runtime de subagentes, o Orchestrator percorre os checklists na mesma sessao e relata essa execucao como sequencial. Nunca alegue paralelismo ou parecer independente que nao ocorreu.
-5. Implemente, revise e valide conforme escopo. QA obrigatoriamente executa verificacoes locais proporcionais; nao use producao, dados reais compartilhados ou provedores pagos. Nao faca deploy nem operacao destrutiva por inferencia.
-6. Feche com arquivos alterados, criterios atendidos, decisoes, evidencias, limitacoes, riscos, pendencias e status verdadeiro.
-
-## Etapas comuns
-
-Triagem e aceite -> descoberta de fontes de verdade -> analise de dominio/arquitetura pertinente -> plano e implementacao -> revisao -> validacao autorizada -> relato e fechamento. Uma etapa pode ser marcada nao aplicavel com justificativa; nao deve ser silenciosamente omitida. Decisao de produto bloqueante volta ao usuario; trabalho independente continua quando possivel.
+1. Comece em `orchestrator/AGENT.md` e siga `orchestrator/workflow.md`.
+2. Business refina a escrita e entrega a história ao Orchestrator. O Orchestrator roteia para Frontend, Backend ou ambos com base nos impactos confirmados.
+3. Ative Architect para novo microserviço ou mudança estrutural relevante. Em serviço novo, Architect lê padrões do backend e enriquece a história antes do handoff a Backend.
+4. Depois de cada incremento de Frontend/Backend, faça handoff para QA, resolva achados e repita a verificação antes de prosseguir. Faça QA integrado no encerramento.
+5. Sem runtime multiagente, percorra os checklists sequencialmente na mesma sessão; não alegue execução independente ou paralela.
+6. Consulte `knowledge/project-map.md` e instruções da área. Não use produção, dados compartilhados ou provedores pagos. Siga restrições da sessão para testes/builds.
 
 ## Papéis e materiais
 
-- `orchestrator/`: triagem, sequenciamento, handoffs e fechamento.
-- `business/`: regras de produto e dominio juridico.
-- `architect/`: fronteiras, contratos e risco estrutural.
-- `frontend/` e `backend/`: implementacao e revisao tecnica no escopo.
-- `qa/`: criterios, evidencias e parecer de qualidade.
-- `workflows/`: roteiros por tipo de demanda; `templates/`: artefatos opcionais.
-- `knowledge/` e `memory/`: consulte fontes pertinentes; atualize somente quando evidencia ou decisao duravel mudar.
+- `orchestrator/`: triagem, roteamento, handoffs e fechamento.
+- `business/`: refinamento da história e regras de produto/domínio jurídico.
+- `architect/`: padrões de desenvolvimento, fronteiras e contratos quando aplicável.
+- `frontend/` e `backend/`: implementação por escopo.
+- `qa/`: qualidade por incremento e integração final.
+- `workflows/`, `templates/`, `knowledge/` e `memory/`: roteiros, artefatos e contexto pertinente.
 
-Este repositorio contem o frontend. Para backend, consulte o repositorio irmao `../hubKealex`, incluindo instrucoes raiz e locais do servico. Codigo e configuracao atuais sao a fonte de verdade; nao inclua credenciais, documentos juridicos ou PII na documentacao.
+Este repositório contém o frontend. Para backend, consulte o repositório irmão `../hubKealex`, incluindo instruções raiz e locais do serviço. Código e configuração atuais são a fonte de verdade; não inclua credenciais, documentos jurídicos ou PII na documentação.

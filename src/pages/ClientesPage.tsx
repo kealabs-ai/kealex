@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, UserCheck, Search, Phone, Mail, AlertTriangle, Fingerprint, MapPin } from 'lucide-react'
+import { Plus, Pencil, Trash2, UserCheck, Search, Phone, Mail, AlertTriangle, Fingerprint, MapPin, Eye } from 'lucide-react'
 import { useClientes, useCreateCliente, useUpdateCliente, useDeleteCliente } from '../hooks/useClientes'
 import { Modal } from '../components/Modal'
 import { SkeletonRow, EmptyState } from '../components/Cards'
@@ -8,6 +8,7 @@ import { Button } from '../components/UI'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ClienteFormModal, type ClienteFormData } from '../components/ClienteFormModal'
+import { ClienteDetailsModal } from '../components/ClienteDetailsModal'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
 import { useToast } from '../components/Toast'
@@ -22,6 +23,7 @@ export function ClientesPage() {
   const remove = useDeleteCliente()
   const { error: showError } = useToast()
   const [editing, setEditing] = useState<Cliente | null>(null)
+  const [viewing, setViewing] = useState<Cliente | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Cliente | null>(null)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -144,6 +146,7 @@ export function ClientesPage() {
                         <td className="px-4 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">{c.cpfCnpj ?? <span className="text-slate-400">—</span>}</td>
                         <td className="px-4 py-3.5">
                           <div className="flex gap-1.5 justify-end">
+                            <button type="button" onClick={() => setViewing(c)} aria-label={`Ver detalhes de ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800" title="Ver detalhes"><Eye size={15} aria-hidden="true" /></button>
                             <button type="button" onClick={() => openEdit(c)} aria-label={`Editar ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-blue-600 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/50" title="Editar"><Pencil size={15} /></button>
                             <button type="button" onClick={() => setConfirmDelete(c)} aria-label={`Excluir ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-rose-600 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50" title="Excluir"><Trash2 size={15} /></button>
                           </div>
@@ -182,6 +185,7 @@ export function ClientesPage() {
         onSubmit={onSubmit}
         loading={create.isPending || update.isPending}
       />}
+      {viewing && <ClienteDetailsModal cliente={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

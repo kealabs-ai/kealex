@@ -10,23 +10,112 @@
   let historyAgent = ''
   let historyStatus = ''
   let activityFormOpen = false
+  let activityFiles = []
+  let activityDraft = { title: '', description: '', agentId: '' }
+  let editingTaskId = null
+  let editingTaskDraft = { title: '', description: '' }
+  let draggingTaskId = null
+  let promptFiles = []
+  let promptDraft = ''
+  let activityError = ''
+  let promptError = ''
   let codexResponseText = ''
   let codexResponseStatus = 'idle'
   let fullscreen = false
   let executionBusy = false
   let queueCount = 0
+  let selectedCli = 'codex'
 
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
   const prettyTime = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
   const stateLabels = { IDLE: 'Aguardando execução', AWAITING: 'Aguardando execução', QUEUED: 'Na fila', ANALYZING: 'Analisando', PLANNING: 'Planejando', WORKING: 'Trabalhando', IMPLEMENTING: 'Implementando', COLLABORATING: 'Em colaboração', REVIEWING: 'Revisando', VALIDATING: 'Validando', TESTING: 'Executando testes', WAITING: 'Aguardando dependência', WAITING_CORRECTION: 'Aguardando correção', NOT_APPLICABLE: 'Não aplicável', BLOCKED: 'Bloqueado', FAILED: 'Erro', COMPLETED: 'Concluído', CANCELLED: 'Cancelado', UNKNOWN: 'Não confirmado', DISCONNECTED: 'Desconectado' }
+  let cliOptions = [
+    { id: 'codex', label: 'Codex' },
+    { id: 'claude', label: 'Claude Code' },
+    { id: 'copilot', label: 'GitHub Copilot' },
+    { id: 'opencode', label: 'OpenCode' },
+    { id: 'gemini', label: 'Gemini CLI' },
+  ]
+  const cliLabel = () => cliOptions.find((cli) => cli.id === selectedCli)?.label || 'Codex'
+  const boardColumns = [
+    { id: 'BACKLOG', label: 'Backlog' },
+    { id: 'TODO', label: 'To Do' },
+    { id: 'IN_PROGRESS', label: 'In Progress' },
+    { id: 'IN_TEST', label: 'In Test' },
+    { id: 'DONE', label: 'Done' },
+  ]
+  const motionStatuses = new Set(['ANALYZING', 'PLANNING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING', 'WAITING_CORRECTION'])
+  const phaseMotionAgents = {
+    DISCOVERY: ['kea-business'],
+    BUSINESS: ['kea-business'],
+    PLANNING: ['kea-orchestrator'],
+    ARCHITECTURE: ['kea-architect'],
+    DEVELOPMENT: ['kea-frontend', 'kea-backend'],
+    IMPLEMENTATION: ['kea-frontend', 'kea-backend'],
+    TESTING: ['kea-qa'],
+    VALIDATION: ['kea-qa'],
+    REVIEW: ['kea-qa'],
+    CONSOLIDATION: ['kea-orchestrator'],
+  }
+  function taskColumn(task) {
+    if (task.status === 'COMPLETED') return 'DONE'
+    if (task.status === 'IN_TEST') return 'IN_TEST'
+    if (task.status === 'WORKING') return 'IN_PROGRESS'
+    if (task.status === 'BLOCKED') return 'TODO'
+    return task.kanbanColumn === 'TODO' || task.agentId || task.priority ? 'TODO' : 'BACKLOG'
+  }
 
-  function robot(agent) {
-    return `<svg class="robot" viewBox="0 0 64 64" role="img" aria-label="Personagem ${escapeHtml(agent.name)}"><path d="M32 7v7M27 7h10" stroke="${agent.color}" stroke-width="3" stroke-linecap="round"/><rect x="11" y="17" width="42" height="31" rx="12" fill="var(--robot-shell)" stroke="${agent.color}" stroke-width="3"/><circle cx="24" cy="31" r="3.3" fill="${agent.color}"/><circle cx="40" cy="31" r="3.3" fill="${agent.color}"/><path d="M24 40q8 6 16 0" fill="none" stroke="${agent.color}" stroke-width="2.5" stroke-linecap="round"/><path d="M17 49v7m30-7v7" stroke="${agent.color}" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="15" r="2" fill="${agent.color}"/></svg>`
+  const allowedFileExtensions = new Set(['pdf', 'doc', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'])
+  function validateAttachments(files, current = []) {
+    const combined = [...current, ...files]
+    if (combined.length > 5) return 'Selecione no máximo 5 arquivos por solicitação.'
+    if (combined.reduce((total, file) => total + file.size, 0) > 20 * 1024 * 1024) return 'O tamanho total dos anexos deve ser de até 20 MB.'
+    for (const file of files) {
+      const extension = file.name.split('.').pop()?.toLowerCase() || ''
+      if (!allowedFileExtensions.has(extension)) return `${file.name}: formato não suportado.`
+      if (!file.size || file.size > 10 * 1024 * 1024) return `${file.name}: cada arquivo deve ter até 10 MB.`
+    }
+    return ''
+  }
+  function readAttachment(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onerror = () => reject(new Error(`Não foi possível ler ${file.name}.`))
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '')
+        const separator = dataUrl.indexOf(',')
+        if (separator < 0) return reject(new Error(`Não foi possível ler ${file.name}.`))
+        resolve({ name: file.name, mimeType: file.type, data: dataUrl.slice(separator + 1) })
+      }
+      reader.readAsDataURL(file)
+    })
+  }
+  async function serializeAttachments(files) {
+    return Promise.all(files.map(readAttachment))
+  }
+  function renderAttachmentList(files, scope) {
+    if (!files.length) return ''
+    return `<ul class="attachment-list" aria-label="Arquivos selecionados">${files.map((file, index) => `<li><span>${escapeHtml(file.name)}</span><small>${Math.ceil(file.size / 1024)} KB</small><button type="button" data-remove-attachment="${scope}" data-index="${index}" aria-label="Remover ${escapeHtml(file.name)}">×</button></li>`).join('')}</ul>`
+  }
+
+  const characterLooks = [
+    { skin: '#A86F52', hair: '#172536', hairPath: 'M17 27q1-16 15-16t15 16q-5-7-10-8-7 7-20 8' },
+    { skin: '#F0C9A5', hair: '#31241F', hairPath: 'M16 27q0-16 16-16 13 0 16 15l-5 6-2-10q-12 3-24-1l-1 12z' },
+    { skin: '#D69A73', hair: '#51372F', hairPath: 'M17 28q-2-17 15-17 16 0 15 17l-5-5-2-5q-9 7-22 6z' },
+    { skin: '#8D5B45', hair: '#20252B', hairPath: 'M17 29q-2-18 15-18 16 0 15 18-5-8-12-9-8 8-18 9' },
+    { skin: '#E8B992', hair: '#7A4A2A', hairPath: 'M17 27q0-16 15-16t15 16l-4 3q-4-6-11-8-7 4-15 5z' },
+    { skin: '#BD8060', hair: '#302722', hairPath: 'M16 28q-1-17 16-17 16 0 16 17l-5-4-2-7q-12 8-24 5z' },
+  ]
+
+  function character(agent, index) {
+    const look = characterLooks[index % characterLooks.length]
+    const accent = escapeHtml(agent.color)
+    return `<svg class="character" viewBox="0 0 64 72" role="img" aria-label="Agente ${escapeHtml(agent.name)}"><ellipse class="character-shadow" cx="32" cy="68" rx="18" ry="3" fill="#081b33" opacity=".16"/><g class="character-body"><path d="M13 67q1-21 19-21t19 21" fill="${accent}"/><path d="M25 45h14v10q-7 7-14 0z" fill="${look.skin}"/><path d="M17 68q1-17 15-17l-5 17m20 0q-1-17-15-17l5 17" fill="${accent}"/><rect x="27" y="59" width="10" height="6" rx="2" fill="#ffffff" opacity=".82"/></g><g class="character-head"><ellipse cx="32" cy="30" rx="16" ry="18" fill="${look.skin}"/><path d="${look.hairPath}" fill="${look.hair}"/><circle class="character-eye" cx="26" cy="31" r="1.5" fill="#172b3a"/><circle class="character-eye" cx="38" cy="31" r="1.5" fill="#172b3a"/><path d="M28 39q4 3 8 0" fill="none" stroke="#8b5142" stroke-width="1.5" stroke-linecap="round"/><path d="M21 29q5-3 10 0m2 0q5-3 10 0" fill="none" stroke="${look.hair}" stroke-width="2.3" stroke-linecap="round"/><circle class="character-pin" cx="48" cy="25" r="2" fill="${accent}"/></g></svg>`
   }
 
   function render() {
     if (!state) return
-    const active = state.agents.filter((agent) => ['QUEUED', 'ANALYZING', 'PLANNING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING'].includes(agent.status)).length
+    const active = state.agents.filter((agent) => motionStatuses.has(agent.status)).length
     const blocked = state.agents.filter((agent) => ['BLOCKED', 'FAILED'].includes(agent.status)).length
     const progress = state.progress === null ? 'Sem dados suficientes' : `${state.progress}% · ${state.taskCounts.completed}/${state.taskCounts.total} tarefas`
     const demoFlag = state.demo ? '<span class="demo-flag">DEMO · EVENTOS SIMULADOS</span>' : ''
@@ -35,8 +124,8 @@
       <div class="app-shell ${compact ? 'compact' : ''} ${fullscreen ? 'is-fullscreen' : ''}">
         <header class="topbar">
           <div class="brand-mark"><img src="${escapeHtml(logoUrl)}" alt="KeaLex"></div>
-          <div class="brand"><div class="eyebrow">KEALEX · AGENTS TEAM</div><h1>Kea Virtual Office - Lab de Passos</h1></div>
-          <div class="connection"><span class="live-dot ${state.source === 'LOCAL_EVENTS' ? 'local' : ''}"></span><span>${escapeHtml(state.source === 'SIMULATED' ? 'Modo demonstração' : state.source === 'RUNTIME_OBSERVED' ? 'Codex CLI observado' : 'Eventos locais')}</span>${demoFlag}</div>
+          <div class="brand"><div class="eyebrow">KEALEX · AGENTS TEAM</div><h1>KEA TEAM - LAB CANASTRA</h1></div>
+          <div class="connection"><span class="live-dot ${state.source === 'LOCAL_EVENTS' ? 'local' : ''}"></span><span>${escapeHtml(state.source === 'SIMULATED' ? 'Modo demonstração' : state.source === 'RUNTIME_OBSERVED' ? 'CLI observado' : 'Eventos locais')}</span>${demoFlag}</div>
           <button class="icon-button" data-action="compact" title="Alternar modo compacto" aria-label="Alternar modo compacto">${compact ? '↗' : '↙'}</button>
           <button class="icon-button" data-action="stop" title="Cancelar execução" aria-label="Cancelar execução" ${['IDLE', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(state.phase) ? 'disabled' : ''}>■</button>
           <button class="icon-button" data-action="maximize" title="${fullscreen ? 'Restaurar ao painel lateral' : 'Expandir no editor'}" aria-label="${fullscreen ? 'Restaurar ao painel lateral' : 'Expandir no editor'}">${fullscreen ? '↙' : '⛶'}</button>
@@ -56,6 +145,15 @@
         </nav>
         <main>${renderMain()}</main>
       </div>`
+    root.querySelectorAll('input[type="file"]').forEach((input) => { input.accept = '.pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,image/png,image/jpeg,image/webp' })
+    const promptInput = root.querySelector('#project-prompt')
+    if (promptInput) promptInput.value = promptDraft
+    const activityTitle = root.querySelector('#activity-title')
+    const activityDescription = root.querySelector('#activity-description')
+    const activityAgent = root.querySelector('#activity-agent')
+    if (activityTitle) activityTitle.value = activityDraft.title
+    if (activityDescription) activityDescription.value = activityDraft.description
+    if (activityAgent) activityAgent.value = activityDraft.agentId
     bind()
   }
 
@@ -70,39 +168,57 @@
     if (codexResponseStatus === 'idle') return ''
     const running = codexResponseStatus === 'running'
     const label = running ? 'Processando solicitação…' : codexResponseStatus === 'completed' ? 'Concluído' : codexResponseStatus === 'cancelled' ? 'Cancelado' : 'Falha'
-    const content = codexResponseText || (running ? 'Aguardando a resposta do modelo…' : 'O Codex não retornou texto.')
-    return `<section class="codex-response ${escapeHtml(codexResponseStatus)}" aria-live="polite"><div class="response-heading"><span class="eyebrow">RESPOSTA DO CODEX</span><span>${label}</span></div><div class="response-body">${escapeHtml(content)}</div></section>`
+    const content = codexResponseText || (running ? 'Aguardando a resposta do modelo…' : `${cliLabel()} não retornou texto.`)
+    return `<section class="codex-response ${escapeHtml(codexResponseStatus)}" aria-live="polite"><div class="response-heading"><span class="eyebrow">RESPOSTA · ${escapeHtml(cliLabel())}</span><span>${label}</span></div><div class="response-body">${escapeHtml(content)}</div></section>`
   }
 
   function renderOffice() {
     const positions = ['pos-command', 'pos-architect', 'pos-business', 'pos-frontend', 'pos-backend', 'pos-qa']
+    const specialistActive = state.agents.some((agent) => agent.id !== 'kea-orchestrator' && motionStatuses.has(agent.status))
+    const phaseActors = new Set(executionBusy && !specialistActive ? (phaseMotionAgents[String(state.phase || '').toUpperCase()] || []) : [])
     const people = state.agents.map((agent, index) => {
       const current = selectedAgent === agent.id ? 'focused' : ''
-      const active = ['ANALYZING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING'].includes(agent.status)
-      return `<button class="station ${positions[index]} ${current} state-${escapeHtml(agent.status.toLowerCase())}" data-agent="${agent.id}" title="${escapeHtml(agent.name)} · ${escapeHtml(stateLabels[agent.status] || agent.status)}">
+      const active = motionStatuses.has(agent.status)
+      const stageMotion = phaseActors.has(agent.id) && !active
+      const moving = active || stageMotion
+      return `<button class="station ${positions[index]} ${current} state-${escapeHtml(agent.status.toLowerCase())} ${active ? 'is-active' : ''} ${stageMotion ? 'is-stage-motion is-active' : ''}" data-agent="${agent.id}" title="${escapeHtml(agent.name)} · ${escapeHtml(stateLabels[agent.status] || agent.status)}">
         <div class="station-head"><span class="station-led ${escapeHtml(agent.status.toLowerCase())}"></span><span class="station-label">${escapeHtml(agent.station)}</span><span class="station-state">${escapeHtml(stateLabels[agent.status] || agent.status)}</span></div>
         <div class="desk-scene">
           <div class="monitor"><div class="monitor-glow"></div><div class="screen-lines"><i></i><i></i><i></i></div></div>
-          <div class="person ${active ? 'is-active' : ''}">${robot(agent)}</div>
+          <div class="person ${moving ? 'is-active' : ''}">${character(agent, index)}</div>
           <div class="desk"></div><div class="chair"></div>
-          <span class="spark spark-one"></span><span class="spark spark-two"></span>
+          <span class="spark spark-one"></span><span class="spark spark-two"></span><span class="spark spark-three"></span>
         </div>
         <div class="station-meta"><strong>${escapeHtml(agent.name)}</strong><span>${escapeHtml(agent.role)}</span></div>
         <p class="station-activity">${escapeHtml(agent.activity)}</p>
       </button>`
     }).join('')
-    const pendingTasks = state.tasks.filter((task) => ['QUEUED', 'BLOCKED', 'WORKING'].includes(task.status)).length
-    const taskCards = state.tasks.map((task) => `<div class="task-chip ${escapeHtml(task.status.toLowerCase())}"><span></span><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.status)}${task.agentId ? ` · ${escapeHtml(task.agentId.replace('kea-', ''))}` : ''}</small><button class="task-play" type="button" data-run-activity="${escapeHtml(task.id)}" title="Executar esta atividade" aria-label="Executar ${escapeHtml(task.title)}" ${executionBusy ? 'disabled' : ''}>▶</button></div>`).join('')
+    const pendingTasks = state.tasks.filter((task) => ['QUEUED', 'BLOCKED', 'WORKING', 'IN_TEST'].includes(task.status)).length
+    const taskCards = boardColumns.map((column) => {
+      const columnTasks = state.tasks.filter((task) => taskColumn(task) === column.id)
+        .sort((left, right) => Number(Boolean(right.priority)) - Number(Boolean(left.priority)))
+      const cards = columnTasks.map((task) => {
+        const done = task.status === 'COMPLETED'
+        const blocked = task.status === 'BLOCKED'
+        const backlog = column.id === 'BACKLOG' && task.status === 'QUEUED' && !task.agentId
+        if (editingTaskId === task.id && backlog) {
+          return `<article class="task-card task-editing"><form class="task-edit-form" data-edit-task-form="${escapeHtml(task.id)}"><label for="edit-title-${escapeHtml(task.id)}">Título</label><input id="edit-title-${escapeHtml(task.id)}" name="title" maxlength="180" required value="${escapeHtml(editingTaskDraft.title)}"><label for="edit-description-${escapeHtml(task.id)}">Descrição</label><textarea id="edit-description-${escapeHtml(task.id)}" name="description" maxlength="5000" rows="4">${escapeHtml(editingTaskDraft.description)}</textarea><div class="task-edit-actions"><button class="button subtle" type="button" data-cancel-task-edit>Cancelar</button><button class="button primary" type="submit">Salvar</button></div></form></article>`
+        }
+        const backlogActions = backlog ? `<button class="task-card-action" type="button" data-edit-backlog="${escapeHtml(task.id)}" aria-label="Editar ${escapeHtml(task.title)}">Editar</button><button class="task-card-action emphasize" type="button" data-prioritize-backlog="${escapeHtml(task.id)}">Priorizar · To Do</button>` : ''
+        return `<article class="task-card ${escapeHtml(task.status.toLowerCase())} ${task.priority ? 'task-prioritized' : ''}" ${backlog && editingTaskId !== task.id ? `draggable="true" data-backlog-card="${escapeHtml(task.id)}" title="Arraste para To Do para priorizar"` : ''}><div class="task-card-copy"><strong>${escapeHtml(task.title)}</strong>${task.description ? `<p>${escapeHtml(task.description)}</p>` : ''}<small>${task.priority ? 'Prioridade alta · ' : ''}${blocked ? 'Bloqueado · pode ser retomado' : column.label}${task.agentId ? ` · ${escapeHtml(task.agentId.replace('kea-', ''))}` : ''}${task.attachmentCount ? ` · ${task.attachmentCount} anexo${task.attachmentCount === 1 ? '' : 's'}` : ''}</small></div><div class="task-card-actions">${backlogActions}${done ? '<span class="task-done" aria-label="Atividade concluída">✓</span>' : `<button class="task-play" type="button" data-run-activity="${escapeHtml(task.id)}" title="Executar esta atividade" aria-label="Executar ${escapeHtml(task.title)}" ${executionBusy ? 'disabled' : ''}>▶</button>`}</div></article>`
+      }).join('')
+      return `<section class="kanban-column kanban-${column.id.toLowerCase()}" data-drop-column="${column.id}" aria-label="${column.id === 'TODO' ? 'To Do, solte aqui para mover e priorizar cards do Backlog' : column.label}"><header><strong>${column.label}</strong><span>${columnTasks.length}</span></header><div class="kanban-cards">${cards || '<div class="kanban-empty">Sem atividades</div>'}</div></section>`
+    }).join('')
     const agentOptions = state.agents.map((agent) => `<option value="${escapeHtml(agent.id)}">${escapeHtml(agent.name)}</option>`).join('')
     const detail = state.agents.find((agent) => agent.id === selectedAgent)
     const activeAgent = state.agents.filter((agent) => ['ANALYZING', 'PLANNING', 'IMPLEMENTING', 'WORKING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING', 'WAITING_CORRECTION'].includes(agent.status)).sort((left, right) => Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0))[0]
     const owner = activeAgent ? `<div class="current-owner"><span class="eyebrow">RESPONSÁVEL PELA ETAPA ATUAL</span><strong>${escapeHtml(activeAgent.name)} · ${escapeHtml(stateLabels[activeAgent.status] || activeAgent.status)}</strong><span>${escapeHtml(activeAgent.activity)}</span></div>` : ''
     const queueLabel = executionBusy ? (queueCount ? `Fila em execução · ${queueCount}` : 'Outra execução em andamento') : `Executar todas (${pendingTasks})`
-    const flowPanel = `<section class="panel-block flow-panel"><div class="panel-title"><div><span class="eyebrow">FLUXO ATUAL</span><h3>Quadro de trabalho</h3>${owner}</div><div class="flow-actions"><button class="button primary" type="button" data-action="run-all" ${executionBusy || !pendingTasks ? 'disabled' : ''}>▶ ${queueLabel}</button><button class="button subtle" type="button" data-action="toggle-activity">＋ Informar atividade</button></div></div>${activityFormOpen ? `<form class="activity-form" data-activity-form><label for="activity-title">Atividade</label><input id="activity-title" name="title" maxlength="180" placeholder="Descreva uma atividade" required><label for="activity-agent">Responsável</label><select id="activity-agent" name="agentId"><option value="">Sem responsável</option>${agentOptions}</select><div class="activity-form-actions"><button class="button subtle" type="button" data-action="cancel-activity">Cancelar</button><button class="button primary" type="submit">Adicionar ao fluxo</button></div></form>` : ''}<div class="task-list">${taskCards || '<div class="empty-note">Informe uma atividade ou aguarde eventos task.created, task.assigned ou task.started.</div>'}</div><div class="flow-count">${state.taskCounts.total} atividades registradas · progresso baseado somente em tarefas registradas. A fila executa uma atividade por vez.</div></section>`
+    const flowPanel = `<section class="panel-block flow-panel"><div class="panel-title"><div><span class="eyebrow">FLUXO ATUAL</span><h3>Quadro de trabalho</h3>${owner}</div><div class="flow-actions"><button class="button primary" type="button" data-action="run-all" ${executionBusy || !pendingTasks ? 'disabled' : ''}>▶ ${queueLabel}</button><button class="button subtle" type="button" data-action="toggle-activity">＋ Informar atividade</button></div></div>${activityFormOpen ? `<form class="activity-form" data-activity-form><label for="activity-title">Título</label><input id="activity-title" name="title" maxlength="180" placeholder="Nome da atividade" required><label for="activity-description">Descrição longa</label><textarea id="activity-description" name="description" maxlength="5000" rows="5" placeholder="Descreva o contexto, o resultado esperado e os critérios da atividade…"></textarea><label for="activity-agent">Responsável</label><select id="activity-agent" name="agentId"><option value="">Sem responsável</option>${agentOptions}</select><div class="attachment-controls"><input id="activity-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="activity-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(activityFiles, 'activity')}${activityError ? `<span class="attachment-error" role="alert">${escapeHtml(activityError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão analisados ao salvar; o resumo entrará na descrição.</small>'}</div><div class="activity-form-actions"><button class="button subtle" type="button" data-action="cancel-activity">Cancelar</button><button class="button primary" type="submit">Adicionar ao fluxo</button></div></form>` : ''}<div class="kanban-board">${taskCards}</div><div class="flow-count">${state.taskCounts.total} atividades registradas · a coluna acompanha os eventos de execução dos Agents/Skills. A fila executa uma atividade por vez.</div></section>`
     return `<section class="office-layout" aria-label="Escritório virtual isométrico">
-      <form class="prompt-composer" data-prompt-form><label for="project-prompt"><span class="eyebrow">NOVA SOLICITAÇÃO</span><strong>O que o Kea Team deve executar neste projeto?</strong></label><textarea id="project-prompt" name="prompt" maxlength="20000" rows="3" placeholder="Descreva a tarefa para o projeto aberto no VS Code…" required></textarea><div class="prompt-submit-row"><span class="prompt-hint">Envia direto ao Codex CLI no workspace atual.</span><button class="button primary" type="submit">Enviar para execução</button></div></form>
+      <form class="prompt-composer" data-prompt-form><label for="project-prompt"><span class="eyebrow">NOVA SOLICITAÇÃO</span><strong>O que o Kea Team deve executar neste projeto?</strong></label><textarea id="project-prompt" name="prompt" maxlength="20000" rows="5" placeholder="Descreva a tarefa para o projeto aberto no VS Code…" required></textarea><div class="attachment-controls"><input id="prompt-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="prompt-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(promptFiles, 'prompt')}${promptError ? `<span class="attachment-error" role="alert">${escapeHtml(promptError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão enviados ao CLI selecionado para análise.</small>'}</div><div class="prompt-submit-row"><span class="prompt-hint">Executa com ${escapeHtml(cliLabel())} no workspace atual.</span><div class="cli-controls"><label for="cli-selector">CLI</label><select id="cli-selector" aria-label="Selecionar CLI de código" ${executionBusy ? 'disabled' : ''}>${cliOptions.map((cli) => `<option value="${cli.id}" ${selectedCli === cli.id ? 'selected' : ''}>${cli.label}</option>`).join('')}</select><button class="button primary" type="submit" ${executionBusy ? 'disabled' : ''}>Enviar para execução</button></div></div></form>
       ${renderCodexResponse()}${flowPanel}<div class="scene-header"><div><span class="eyebrow">PLANTA DE OPERAÇÃO</span><h2>Um time. Seis especialidades.</h2></div><div class="scene-legend"><span><i class="legend-active"></i> Em atividade</span><span><i class="legend-waiting"></i> Aguardando</span></div></div>
-      <div class="virtual-room"><div class="room-grid"></div><div class="room-beam beam-left"></div><div class="room-beam beam-right"></div><div class="meeting-room"><span class="meeting-light"></span><span>SALA DE REUNIÃO</span><div class="meeting-table"></div><div class="meeting-seat"></div></div>${people}<div class="room-sign">KEA TEAM · STUDIO 01</div><div class="room-plants plant-a">✦</div><div class="room-plants plant-b">✦</div></div>
+      <div class="virtual-room"><div class="room-grid"></div><div class="room-beam beam-left"></div><div class="room-beam beam-right"></div><div class="meeting-room"><span class="meeting-light"></span><span>SALA DE REUNIÃO</span><div class="meeting-table"></div><div class="meeting-seat"></div></div>${people}<div class="room-sign">KEA TEAM · LAB CANASTRA</div><div class="room-plants plant-a">✦</div><div class="room-plants plant-b">✦</div></div>
       <div class="lower-panels single-panel"><section class="panel-block detail-block"><div class="panel-title"><div><span class="eyebrow">ESTAÇÃO SELECIONADA</span><h3>${detail ? escapeHtml(detail.name) : 'Clique em uma estação'}</h3></div></div>${detail ? `<p class="detail-specialty">${escapeHtml(detail.specialty)}</p><div class="detail-row"><span>Estado</span><strong>${escapeHtml(stateLabels[detail.status] || detail.status)}</strong></div><div class="detail-row"><span>Origem</span><strong>${escapeHtml(detail.source || 'Sem evento recebido')}</strong></div><div class="detail-row"><span>Última atualização</span><strong>${prettyTime(detail.updatedAt)}</strong></div>` : '<p class="empty-note">Cada estação mostra somente o estado confirmado por eventos.</p>'}</section></div>
     </section>`
   }
@@ -125,36 +241,159 @@
   }
 
   function bind() {
+    root.querySelectorAll('[data-remove-attachment]').forEach((button) => button.addEventListener('click', () => {
+      const files = button.dataset.removeAttachment === 'activity' ? activityFiles : promptFiles
+      files.splice(Number(button.dataset.index), 1)
+      if (button.dataset.removeAttachment === 'activity') activityError = ''
+      else promptError = ''
+      render()
+    }))
+    root.querySelector('#activity-attachments')?.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || [])
+      activityError = validateAttachments(files, activityFiles)
+      if (!activityError) activityFiles.push(...files)
+      event.target.value = ''
+      render()
+    })
+    root.querySelector('#prompt-attachments')?.addEventListener('change', (event) => {
+      const files = Array.from(event.target.files || [])
+      promptError = validateAttachments(files, promptFiles)
+      if (!promptError) promptFiles.push(...files)
+      event.target.value = ''
+      render()
+    })
+    root.querySelector('#project-prompt')?.addEventListener('input', (event) => { promptDraft = event.target.value })
+    root.querySelector('#activity-title')?.addEventListener('input', (event) => { activityDraft.title = event.target.value })
+    root.querySelector('#activity-description')?.addEventListener('input', (event) => { activityDraft.description = event.target.value })
+    root.querySelector('#activity-agent')?.addEventListener('change', (event) => { activityDraft.agentId = event.target.value })
     root.querySelectorAll('[data-remove-event]').forEach((button) => button.addEventListener('click', () => {
       vscode.postMessage({ type: 'remove-event', eventId: button.dataset.removeEvent })
     }))
     root.querySelectorAll('[data-run-activity]').forEach((button) => button.addEventListener('click', () => {
       vscode.postMessage({ type: 'run-activity', taskId: button.dataset.runActivity })
     }))
-    root.querySelector('[data-activity-form]')?.addEventListener('submit', (event) => {
+    root.querySelectorAll('[data-backlog-card]').forEach((card) => {
+      card.addEventListener('dragstart', (event) => {
+        const task = state.tasks.find((item) => item.id === card.dataset.backlogCard)
+        if (!task || taskColumn(task) !== 'BACKLOG' || task.status !== 'QUEUED' || task.agentId || task.priority) {
+          event.preventDefault()
+          return
+        }
+        draggingTaskId = task.id
+        event.dataTransfer?.setData('text/plain', task.id)
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+        requestAnimationFrame(() => card.classList.add('dragging'))
+      })
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging')
+        draggingTaskId = null
+        root.querySelectorAll('.drag-over').forEach((column) => column.classList.remove('drag-over'))
+      })
+    })
+    root.querySelectorAll('[data-drop-column="TODO"]').forEach((column) => {
+      column.addEventListener('dragover', (event) => {
+        const task = state.tasks.find((item) => item.id === draggingTaskId)
+        if (!task || taskColumn(task) !== 'BACKLOG' || task.status !== 'QUEUED' || task.agentId || task.priority) return
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+        column.classList.add('drag-over')
+      })
+      column.addEventListener('dragleave', (event) => {
+        if (!column.contains(event.relatedTarget)) column.classList.remove('drag-over')
+      })
+      column.addEventListener('drop', (event) => {
+        event.preventDefault()
+        column.classList.remove('drag-over')
+        const taskId = event.dataTransfer?.getData('text/plain') || draggingTaskId
+        const task = state.tasks.find((item) => item.id === taskId)
+        if (task && taskColumn(task) === 'BACKLOG' && task.status === 'QUEUED' && !task.agentId && !task.priority) {
+          vscode.postMessage({ type: 'prioritize-backlog-activity', taskId: task.id })
+        }
+        draggingTaskId = null
+      })
+    })
+    root.querySelectorAll('[data-edit-backlog]').forEach((button) => button.addEventListener('click', () => {
+      const task = state.tasks.find((item) => item.id === button.dataset.editBacklog)
+      if (!task || taskColumn(task) !== 'BACKLOG') return
+      editingTaskId = task.id
+      editingTaskDraft = { title: task.title || '', description: task.description || '' }
+      render()
+      root.querySelector(`#edit-title-${CSS.escape(task.id)}`)?.focus()
+    }))
+    root.querySelectorAll('[data-prioritize-backlog]').forEach((button) => button.addEventListener('click', () => {
+      vscode.postMessage({ type: 'prioritize-backlog-activity', taskId: button.dataset.prioritizeBacklog })
+    }))
+    root.querySelectorAll('[data-cancel-task-edit]').forEach((button) => button.addEventListener('click', () => {
+      editingTaskId = null
+      editingTaskDraft = { title: '', description: '' }
+      render()
+    }))
+    const editTaskForm = root.querySelector('[data-edit-task-form]')
+    editTaskForm?.querySelector('[name="title"]')?.addEventListener('input', (event) => { editingTaskDraft.title = event.target.value })
+    editTaskForm?.querySelector('[name="description"]')?.addEventListener('input', (event) => { editingTaskDraft.description = event.target.value })
+    editTaskForm?.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const data = new FormData(event.currentTarget)
+      const title = String(data.get('title') || '').trim()
+      if (!title) { event.currentTarget.querySelector('[name="title"]')?.focus(); return }
+      vscode.postMessage({ type: 'edit-backlog-activity', taskId: editingTaskId, title, description: String(data.get('description') || '').trim() })
+      editingTaskId = null
+      editingTaskDraft = { title: '', description: '' }
+      render()
+    })
+    root.querySelector('[data-activity-form]')?.addEventListener('submit', async (event) => {
       event.preventDefault()
       const form = event.currentTarget
       const data = new FormData(form)
       const title = String(data.get('title') || '').trim()
-      if (!title) return
-      vscode.postMessage({ type: 'create-activity', title, agentId: String(data.get('agentId') || '') })
-      activityFormOpen = false
-      render()
+      if (!title || activityError) return
+      const submit = form.querySelector('[type="submit"]')
+      if (submit) { submit.disabled = true; submit.textContent = 'Salvando atividade…' }
+      try {
+        const attachments = await serializeAttachments(activityFiles)
+        vscode.postMessage({ type: 'create-activity', title, description: String(data.get('description') || '').trim(), agentId: String(data.get('agentId') || ''), attachments })
+        activityFiles = []
+        activityDraft = { title: '', description: '', agentId: '' }
+        activityError = ''
+        activityFormOpen = false
+        render()
+      } catch (error) {
+        activityError = error.message || 'Não foi possível ler os anexos.'
+        render()
+      }
     })
-    root.querySelector('[data-prompt-form]')?.addEventListener('submit', (event) => {
+    root.querySelector('[data-prompt-form]')?.addEventListener('submit', async (event) => {
       event.preventDefault()
       const input = root.querySelector('#project-prompt')
       const prompt = input?.value.trim()
-      if (!prompt) { input?.focus(); return }
-      vscode.postMessage({ type: 'execute-prompt', prompt })
-      input.value = ''
+      if (!prompt || promptError) { input?.focus(); return }
+      const form = event.currentTarget
+      const submit = form.querySelector('[type="submit"]')
+      if (submit) { submit.disabled = true; submit.textContent = 'Enviando…' }
+      try {
+        const attachments = await serializeAttachments(promptFiles)
+        vscode.postMessage({ type: 'execute-prompt', prompt, attachments })
+        promptFiles = []
+        promptError = ''
+        promptDraft = ''
+        input.value = ''
+        render()
+      } catch (error) {
+        promptError = error.message || 'Não foi possível ler os anexos.'
+        render()
+      }
+    })
+    root.querySelector('#cli-selector')?.addEventListener('change', (event) => {
+      selectedCli = event.target.value
+      vscode.postMessage({ type: 'select-cli', cliId: selectedCli })
+      render()
     })
     root.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { activeTab = button.dataset.tab; render() }))
     root.querySelectorAll('[data-agent]').forEach((button) => button.addEventListener('click', () => { selectedAgent = button.dataset.agent; render() }))
     root.querySelector('[data-history-agent]')?.addEventListener('change', (event) => { historyAgent = event.target.value; render() })
     root.querySelector('[data-history-status]')?.addEventListener('change', (event) => { historyStatus = event.target.value; render() })
     root.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => {
-      const actions = { compact: () => { compact = !compact; render() }, execute: () => { activeTab = 'office'; render(); root.querySelector('#project-prompt')?.focus() }, maximize: () => vscode.postMessage({ type: 'maximize' }), 'run-all': () => vscode.postMessage({ type: 'run-all-activities' }), stop: () => vscode.postMessage({ type: 'stop' }), 'export-history': () => vscode.postMessage({ type: 'export-history' }), 'clear-history': () => vscode.postMessage({ type: 'clear-history' }), 'clear-activity-events': () => vscode.postMessage({ type: 'clear-activity-events' }), 'toggle-activity': () => { activityFormOpen = !activityFormOpen; render() }, 'cancel-activity': () => { activityFormOpen = false; render() } }
+      const actions = { compact: () => { compact = !compact; render() }, execute: () => { activeTab = 'office'; render(); root.querySelector('#project-prompt')?.focus() }, maximize: () => vscode.postMessage({ type: 'maximize' }), 'run-all': () => vscode.postMessage({ type: 'run-all-activities' }), stop: () => vscode.postMessage({ type: 'stop' }), 'export-history': () => vscode.postMessage({ type: 'export-history' }), 'clear-history': () => vscode.postMessage({ type: 'clear-history' }), 'clear-activity-events': () => vscode.postMessage({ type: 'clear-activity-events' }), 'toggle-activity': () => { activityFormOpen = !activityFormOpen; activityError = ''; if (activityFormOpen) activityDraft = { title: '', description: '', agentId: '' }; else { activityFiles = []; activityDraft = { title: '', description: '', agentId: '' } } render() }, 'cancel-activity': () => { activityFormOpen = false; activityFiles = []; activityDraft = { title: '', description: '', agentId: '' }; activityError = ''; render() } }
       actions[button.dataset.action]?.()
     }))
   }
@@ -167,6 +406,8 @@
     } else if (event.data?.type === 'state') {
       state = event.data.state
       history = event.data.history || []
+      if (Array.isArray(event.data.cliOptions) && event.data.cliOptions.length) cliOptions = event.data.cliOptions
+      selectedCli = cliOptions.some((cli) => cli.id === event.data.selectedCli) ? event.data.selectedCli : 'codex'
       fullscreen = event.data.fullscreen === true
       executionBusy = event.data.executionBusy === true
       queueCount = Number(event.data.queueCount) || 0

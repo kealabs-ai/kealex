@@ -6,56 +6,56 @@ entrypoint: orchestrator/AGENT.md
 workflow: orchestrator/workflow.md
 completion_owner: kea-orchestrator
 required_stages:
-  - intake-and-acceptance
-  - source-of-truth-discovery
-  - business-analysis
-  - architecture-validation
-  - backend-impact-assessment-and-implementation-when-needed
-  - frontend-implementation-when-affected
-  - qa-validation
-  - orchestrator-final-validation
-  - evidence-based-closeout
+  - business-story-refinement
+  - orchestrator-context-routing
+  - implementation-by-affected-specialists
+  - qa-after-each-frontend-or-backend-increment
+  - qa-integrated-validation
+  - orchestrator-evidence-based-closeout
+conditional_stages:
+  - architect-for-new-microservice-or-material-structural-change
+  - frontend-when-interface-is-affected
+  - backend-when-api-service-data-or-server-rule-is-affected
 agents:
   - id: kea-orchestrator
     name: Kea Orchestrator
-    role: Coordination and closeout
-    responsibilities: [triage, define-acceptance, enforce-required-stages, sequence-handoffs, review-completion, report-evidence]
+    role: Routing, sequencing, and closeout
+    responsibilities: [triage, route-by-context, define-handoffs, enforce-qa-loop, review-completion, report-evidence]
     depends_on: []
     instructions: orchestrator/AGENT.md
     activates_when: every-kealex-task
   - id: kea-business
     name: Kea Business
-    role: Product and legal-domain analysis
-    responsibilities: [confirm-domain-rules, map-user-journeys, define-functional-acceptance, review-behavior]
+    role: Product story refinement
+    responsibilities: [refine-request-writing, map-user-journey, distinguish-fact-from-proposal, define-functional-acceptance, review-behavior]
     depends_on: [kea-orchestrator]
     instructions: business/AGENT.md
     activates_when: every-kealex-task-first-stage
   - id: kea-architect
     name: Kea Architect
-    role: Architecture and contract review
-    responsibilities: [trace-consumers, assess-boundaries-and-risk, compare-options, review-implementation]
+    role: Architecture and development-pattern review
+    responsibilities: [read-current-service-patterns, enrich-new-service-story, trace-contracts-and-ownership, assess-structural-risk]
     depends_on: [kea-business]
     instructions: architect/AGENT.md
-    activates_when: every-kealex-task-after-business
+    activates_when: new-microservice-or-material-structural-change
   - id: kea-frontend
     name: Kea Frontend
     role: Frontend implementation and review
     responsibilities: [inspect-ui-contracts, implement-frontend-scope, review-accessibility-and-states, report-evidence]
-    depends_on: [kea-backend]
+    depends_on: [kea-orchestrator]
     instructions: frontend/AGENT.md
-    activates_when: every-request-with-frontend-impact
+    activates_when: request-with-frontend-impact
   - id: kea-backend
     name: Kea Backend
     role: Backend implementation and security review
     responsibilities: [trace-api-and-data-ownership, implement-backend-scope, review-authorization-and-tenant, report-migrations-and-evidence]
-    depends_on: [kea-architect]
+    depends_on: [kea-orchestrator]
     instructions: backend/AGENT.md
-    activates_when: every-kealex-task-to-assess-backend-impact
+    activates_when: request-with-backend-impact
   - id: kea-qa
     name: Kea QA
-    role: Acceptance and quality evidence
-    responsibilities: [map-criteria-to-checks, inspect-regressions, run-scope-appropriate-validation, report-per-criterion-status]
-    depends_on: [kea-backend]
-    after_optional: [kea-frontend]
+    role: Incremental acceptance and quality evidence
+    responsibilities: [map-criteria-to-checks, validate-each-implementation-increment, report-per-criterion-status, validate-integration]
+    depends_on: [kea-orchestrator]
     instructions: qa/AGENT.md
-    activates_when: every-kealex-task-after-implementation
+    activates_when: after-each-frontend-or-backend-increment-and-at-closeout

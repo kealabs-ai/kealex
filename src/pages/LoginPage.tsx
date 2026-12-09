@@ -161,7 +161,7 @@ export function LoginPage() {
 
           <div className="login-recovery-row">
             <a href="mailto:suporte@kealabs.com.br?subject=Recupera%C3%A7%C3%A3o%20de%20acesso">
-              NÃ£o consegue acessar? Fale com o suporte.
+              Não consegue acessar? Fale com o suporte.
             </a>
           </div>
 

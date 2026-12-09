@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Sparkles, RotateCcw, Copy, Check, Bot, Lightbulb, ChevronRight, AlertCircle, Download, Edit3 } from 'lucide-react'
+import { Send, Sparkles, RotateCcw, Copy, Check, Bot, Lightbulb, ChevronRight, AlertCircle, Download, Edit3, Paperclip, X } from 'lucide-react'
 import { sendMessage, type ChatMessage } from '../api/ai'
 import { MarkdownRenderer } from '../components/MarkdownRenderer'
 import { aiChatErrorMessage } from '../utils/aiChatErrorMessage'
@@ -11,6 +11,7 @@ import { useAIPolicy } from '../hooks/useAIPolicy'
 import { useConfigIaAtiva } from '../hooks/useConfiguracoes'
 import { configuracoesApi } from '../api/configuracoes'
 import { gerarDocumentoWordDoChat } from '../utils/documentGenerator'
+import { analyzeAttachments } from '../utils/aiAttachments'
 import { TopBar } from '../components/TopBar'
 import type { AgenteIA } from '../types'
 
@@ -56,8 +57,10 @@ export function IAPage() {
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const bottomRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<boolean>(false)
 
   const chavePessoalAtiva = minhasChaves.find((item) => item.is_active)
@@ -79,14 +82,16 @@ export function IAPage() {
   }
 
   const handleSend = useCallback(async (text?: string) => {
-    const content = (text ?? input).trim()
+    const requestFiles = selectedFiles
+    const content = (text ?? input).trim() || (requestFiles.length ? 'Analise os arquivos anexados e apresente os principais pontos, fatos e pendências de revisão.' : '')
     if (!content || streaming || !hasConfig) return
 
     setError(null)
     setInput('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
 
-    const userMsg: ChatMessage = { id: genId(), role: 'user', content, timestamp: new Date() }
+    const visibleContent = requestFiles.length ? `${content}\n\nArquivos: ${requestFiles.map((file) => file.name).join(', ')}` : content
+    const userMsg: ChatMessage = { id: genId(), role: 'user', content: visibleContent, timestamp: new Date() }
     const assistantId = genId()
     const assistantMsg: ChatMessage = { id: assistantId, role: 'assistant', content: '', timestamp: new Date() }
 
@@ -95,19 +100,23 @@ export function IAPage() {
     abortRef.current = false
 
     try {
-      await sendMessage([...messages, userMsg], (chunk) => {
-        if (abortRef.current) return
-        setMessages((prev) =>
-          prev.map((m) => m.id === assistantId ? { ...m, content: m.content + chunk } : m)
-        )
-      }, agenteAtivo?.id)
+      if (requestFiles.length) {
+        const answer = await analyzeAttachments(requestFiles, content, agenteAtivo?.id)
+        if (!abortRef.current) setMessages((prev) => prev.map((message) => message.id === assistantId ? { ...message, content: answer } : message))
+      } else {
+        await sendMessage([...messages, userMsg], (chunk) => {
+          if (abortRef.current) return
+          setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, content: m.content + chunk } : m))
+        }, agenteAtivo?.id)
+      }
+      setSelectedFiles([])
     } catch (err: unknown) {
       setError(aiChatErrorMessage(err, providerLabel(config?.provider)))
       setMessages((prev) => prev.filter((m) => m.id !== assistantId))
     } finally {
       setStreaming(false)
     }
-  }, [input, messages, streaming, hasConfig, config, apiKey, agenteAtivo, chavePessoalAtiva])
+  }, [input, messages, streaming, hasConfig, config, apiKey, agenteAtivo, chavePessoalAtiva, selectedFiles])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() }
@@ -133,7 +142,7 @@ export function IAPage() {
     }
   }
 
-  const clearChat = () => { setMessages([]); setError(null) }
+  const clearChat = () => { setMessages([]); setError(null); setSelectedFiles([]) }
 
   const initials = user?.nome?.split(' ').map((n) => n[0]).slice(0, 2).join('') ?? '?'
 
@@ -353,7 +362,10 @@ export function IAPage() {
           {/* input area */}
           <div className="chat-input-bar shrink-0 border-t p-4 backdrop-blur">
             <div className="max-w-3xl mx-auto">
+              <input ref={fileInputRef} type="file" className="hidden" multiple accept=".pdf,.doc,.docx,.txt,.md,.jpg,.jpeg,.png,image/jpeg,image/png" onChange={(event) => { if (event.target.files) setSelectedFiles((current) => [...current, ...Array.from(event.target.files ?? [])]); event.target.value = '' }} />
+              {selectedFiles.length > 0 && <div className="mb-2 flex flex-wrap gap-2" aria-label="Arquivos selecionados para análise">{selectedFiles.map((file, index) => <span key={`${file.name}-${file.size}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Paperclip size={13} className="shrink-0 text-indigo-500"/><span className="max-w-48 truncate">{file.name}</span><button type="button" onClick={() => setSelectedFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded p-0.5 text-slate-400 hover:text-red-600" aria-label={`Remover ${file.name}`}><X size={13}/></button></span>)}</div>}
               <div className="chat-input-box relative flex items-end gap-3 rounded-2xl px-4 py-3 transition-all">
+                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={streaming || !hasConfig} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50 dark:hover:bg-slate-800" aria-label="Anexar arquivos ou imagens"><Paperclip size={17}/></button>
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -367,7 +379,7 @@ export function IAPage() {
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   onClick={() => handleSend()}
-                  disabled={!input.trim() || streaming || !hasConfig}
+                  disabled={(!input.trim() && selectedFiles.length === 0) || streaming || !hasConfig}
                   className="chat-send-btn shrink-0 w-9 h-9 flex items-center justify-center text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                 >
                   {streaming ? (

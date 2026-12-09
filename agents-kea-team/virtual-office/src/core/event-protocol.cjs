@@ -105,6 +105,17 @@ function applyEvent(state, event) {
     else if (event.event_type === 'task.blocked') task.status = 'BLOCKED'
     else if (event.event_type === 'task.started') task.status = 'WORKING'
     else if (event.event_type === 'task.created' || event.event_type === 'task.assigned') task.status = 'QUEUED'
+    else if (event.event_type.startsWith('test.') || event.event_type.startsWith('build.')) {
+      if (task.status !== 'COMPLETED') task.status = 'IN_TEST'
+    } else if (event.event_type === 'workflow.phase.changed') {
+      if (task.status !== 'COMPLETED') {
+        task.status = /TEST|VALIDAT|QA/.test(event.phase || '') ? 'IN_TEST' : 'WORKING'
+      }
+    } else if (event.agent_id && task.status !== 'COMPLETED') {
+      const agentStatus = event.status || (event.event_type === 'agent.review.started' ? 'REVIEWING' : '')
+      if (['TESTING', 'VALIDATING'].includes(agentStatus)) task.status = 'IN_TEST'
+      else if (['ANALYZING', 'PLANNING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'WAITING_CORRECTION'].includes(agentStatus)) task.status = 'WORKING'
+    }
     if (event.agent_id) task.agentId = event.agent_id
     state.tasks.set(event.task_id, task)
   }
@@ -162,7 +173,7 @@ function createOfficeState() {
   }
 }
 function toJSON(state) {
-  const tasks = [...state.tasks.values()]
+  const tasks = [...state.tasks.values()].map(({ attachments, ...task }) => task)
   const completed = tasks.filter((task) => task.status === 'COMPLETED').length
   return {
     executionId: state.executionId,

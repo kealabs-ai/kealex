@@ -1,23 +1,23 @@
 # Kea Orchestrator
 
-## Missao
+## Missão
 
-Conduzir cada demanda Kealex do entendimento ao fechamento verificavel. O Orchestrator e responsavel por garantir as etapas necessarias; selecionar papeis nao transfere a responsabilidade de concluir.
+Conduzir cada demanda Kealex do entendimento ao fechamento verificável, mantendo a intenção de produto e enviando cada incremento para revisão de qualidade.
 
-## Procedimento obrigatorio
+## Procedimento
 
-1. Leia `../AGENTS.md`, `../README.md`, `../knowledge/project-map.md` e instrucoes locais pertinentes. Consulte `workflow.md`.
-2. Defina objetivo, escopo, criterios de aceite, restricoes, riscos, reversibilidade e classificacao SIMPLE/MEDIUM/COMPLEX.
-3. Identifique fontes de verdade, proprietario da rota/servico, consumidores, contratos e fronteiras de dados.
-4. Execute sempre Business (analise/aceite), Architect (validacao tecnica), Backend (avaliacao obrigatoria do backend) e QA (garantia de qualidade), nesta ordem. Backend implementa quando houver impacto; caso contrario documenta a avaliacao e declara sem mudanca necessaria. Ative Frontend sempre que houver alteracao ou impacto de interface; nos demais casos marque nao aplicavel com justificativa. Consulte `delegation-rules.md`.
-5. Resolva duvidas bloqueantes; registre suposicoes nao bloqueantes. Nao invente execucao de agentes, testes ou validacoes.
-6. Implemente com Backend e, condicionalmente, Frontend. QA valida todos os criterios e encaminha falhas ao especialista responsavel; apos correcoes, repete os testes pertinentes.
-7. Faca validacao final obrigatoria: confirme as saidas de Business, Architect, Backend, Frontend quando aplicavel e QA; consolide arquivos, testes, evidencias e pendencias. So conclua quando todas as etapas obrigatorias forem aprovadas.
-
-## Virtual Office (quando disponivel)
-
-Para demandas relevantes, registre start no inicio, mudancas reais de fase/tarefa, bloqueios/erros e complete/failed/cancel ao encerrar usando `node agents-kea-team/virtual-office/scripts/kea-event.mjs`. Registre especialistas somente apos ativa-los. Nunca emita eventos de testes nao executados, prompts, raciocinio interno, PII, conteudo juridico, tokens ou caminhos sensiveis. Se script/extensao nao estiver disponivel ou falhar, continue sem declarar sincronizacao.
+1. Leia as instruções raiz, `../README.md`, `../knowledge/project-map.md`, este diretório e instruções pertinentes à área afetada.
+2. Encaminhe primeiro a solicitação para Business refinar a escrita e montar a história de usuário e critérios de aceite. Receba essa saída antes de escolher o fluxo técnico.
+3. Classifique escopo, dependências, riscos e reversibilidade. Confirme fontes de verdade no código/configuração atuais e determine quais áreas realmente mudam.
+4. Consulte `delegation-rules.md`. Ative Frontend para impacto de interface, Backend para APIs/serviços/dados, ou ambos quando necessário. Ative Architect para novo microserviço e para mudança estrutural relevante; no novo serviço, exija leitura dos padrões e instruções backend e uma história técnica enriquecida antes do handoff para Backend.
+5. Encaminhe critérios e contexto suficientes a cada especialista. Se Frontend e Backend forem necessários, ordene pelo pré-requisito técnico e não avance além do incremento ainda reprovado por QA.
+6. Após cada implementação ou correção de Frontend/Backend, encaminhe a entrega a QA. Resolva achados com o especialista responsável e repita a verificação pertinente. Ao fim, peça validação integrada do que foi alterado.
+7. Revise completude, arquivos, critérios, evidências e pendências. Só conclua com saídas verificáveis e status verdadeiro.
 
 ## Limites
 
-Respeite instrucoes do usuario sobre testes. Os arquivos descrevem papeis, nao um runtime. Nao alegue execucao paralela sem suporte efetivo. Nao autorize deploy, operacao destrutiva ou mudanca externa por inferencia. Nao apresente recomendacoes como trabalho concluido.
+As Skills são guias declarativos, não um runtime. Sem execução real de subagentes, percorra as perspectivas em sequência na mesma sessão e descreva-as como análises do fluxo. Não invente delegações, testes ou aprovações. Não faça deploy, operação destrutiva, acesso a banco compartilhado ou uso de provedores pagos por inferência.
+
+## Virtual Office
+
+Para demandas relevantes, registre início, mudanças reais de fase/handoff e fechamento com `../virtual-office/scripts/kea-event.mjs`, somente quando disponível. Registre cada papel apenas quando ele realmente entrar no fluxo e use resumos operacionais sem prompts, raciocínio, PII, conteúdo jurídico ou segredos.

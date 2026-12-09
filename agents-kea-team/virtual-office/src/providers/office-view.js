@@ -2,6 +2,7 @@ const vscode = require('vscode')
 const path = require('node:path')
 const { AGENTS } = require('../core/agents.cjs')
 const { toJSON } = require('../core/event-protocol.cjs')
+const { listCliAdapters } = require('../core/cli-adapters.cjs')
 
 class OfficeViewProvider {
   constructor(extensionUri, state, history) {
@@ -14,6 +15,8 @@ class OfficeViewProvider {
     this.fullscreenPanel = null
     this.executionBusy = false
     this.queueCount = 0
+    this.selectedCli = 'codex'
+    this.cliOptions = listCliAdapters()
   }
 
   resolveWebviewView(view) {
@@ -32,11 +35,11 @@ class OfficeViewProvider {
     const agentStyle = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'agents.css'))
     const logo = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'assets', 'icons', 'kealex.png'))
     const nonce = require('node:crypto').randomBytes(18).toString('base64')
-    return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="kea-logo" content="${logo}"><link rel="stylesheet" href="${style}"><link rel="stylesheet" href="${agentStyle}"><title>Kea Virtual Office - Lab de Passos</title></head><body><div id="root" aria-live="polite"></div><script nonce="${nonce}" src="${script}"></script></body></html>`
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="kea-logo" content="${logo}"><link rel="stylesheet" href="${style}"><link rel="stylesheet" href="${agentStyle}"><title>KEA TEAM - LAB CANASTRA</title></head><body><div id="root" aria-live="polite"></div><script nonce="${nonce}" src="${script}"></script></body></html>`
   }
 
   publishOne(webview) {
-    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount })
+    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, cliOptions: this.cliOptions })
     if (this.codexResponse) webview.postMessage({ type: 'codex-response', ...this.codexResponse })
   }
 
@@ -47,7 +50,7 @@ class OfficeViewProvider {
   }
 
   publish() {
-    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount })
+    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, cliOptions: this.cliOptions })
   }
 
   toggleFullscreen() {
@@ -82,15 +85,28 @@ class OfficeViewProvider {
       vscode.window.showInformationMessage(`${agent.name} · ${agent.specialty} · ${agent.status}`)
     }
     if (message.type === 'execute-prompt') {
-      if (typeof message.prompt === 'string' && message.prompt.length <= 20000) vscode.commands.executeCommand('keaTeam.executePrompt', message.prompt)
+      if (typeof message.prompt === 'string' && message.prompt.length <= 20000 && (message.attachments === undefined || (Array.isArray(message.attachments) && message.attachments.length <= 5))) vscode.commands.executeCommand('keaTeam.executePrompt', { prompt: message.prompt, attachments: message.attachments || [] })
       else if (message.prompt === undefined) vscode.commands.executeCommand('keaTeam.executePrompt')
       else vscode.window.showWarningMessage('O prompt precisa ter até 20.000 caracteres.')
     }
+    if (message.type === 'select-cli' && typeof message.cliId === 'string' && message.cliId.length <= 30) {
+      vscode.commands.executeCommand('keaTeam.selectCli', message.cliId)
+    }
     if (message.type === 'create-activity') {
       if (typeof message.title !== 'string' || message.title.length > 180 ||
+          (message.description !== undefined && (typeof message.description !== 'string' || message.description.length > 5000)) ||
+          (message.attachments !== undefined && (!Array.isArray(message.attachments) || message.attachments.length > 5)) ||
           (message.agentId !== '' && !AGENTS.some((agent) => agent.id === message.agentId))) {
         vscode.window.showWarningMessage('Informe uma atividade válida e escolha um agente disponível.')
-      } else vscode.commands.executeCommand('keaTeam.createActivity', { title: message.title, agentId: message.agentId || undefined })
+      } else vscode.commands.executeCommand('keaTeam.createActivity', { title: message.title, description: message.description || '', agentId: message.agentId || undefined, attachments: message.attachments || [] })
+    }
+    if (message.type === 'edit-backlog-activity') {
+      if (typeof message.taskId !== 'string' || message.taskId.length > 100 || typeof message.title !== 'string' || message.title.length > 180 || typeof message.description !== 'string' || message.description.length > 5000) {
+        vscode.window.showWarningMessage('Informe um título e uma descrição válidos para a atividade.')
+      } else vscode.commands.executeCommand('keaTeam.editBacklogActivity', { taskId: message.taskId, title: message.title, description: message.description })
+    }
+    if (message.type === 'prioritize-backlog-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) {
+      vscode.commands.executeCommand('keaTeam.prioritizeBacklogActivity', message.taskId)
     }
     if (message.type === 'run-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) vscode.commands.executeCommand('keaTeam.runActivity', message.taskId)
     if (message.type === 'run-all-activities') vscode.commands.executeCommand('keaTeam.runAllActivities')

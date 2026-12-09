@@ -383,7 +383,7 @@ export function FinanceiroPage() {
             </div>
           </motion.div>
         )}
-        {!isLoading && !error && vencendo.length === 0 && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-emerald-200">Nenhum honorário pendente vence nos próximos 7 dias.</p>}
+        {!isLoading && !error && vencendo.length === 0 && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-slate-900 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-slate-300">Nenhum honorário pendente vence nos próximos 7 dias.</p>}
 
         <DataCard delay={0.25}>
           <div className="flex items-center gap-3 p-4 border-b border-slate-100 dark:border-indigo-950/40">

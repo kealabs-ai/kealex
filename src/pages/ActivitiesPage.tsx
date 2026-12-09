@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type CSSProperties, type DragEvent as ReactDragEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, CalendarDays, Check, ClipboardList, Clock3, GripVertical, Loader2, Pencil, Plus, Trash2, Search, SlidersHorizontal, X, LayoutGrid, List } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, Check, ClipboardList, Clock3, GripVertical, Loader2, Pencil, Plus, Trash2, Search, SlidersHorizontal, X, LayoutGrid, List, Paperclip, FileText } from 'lucide-react'
 import { useActivities, useActivityColumns, useCreateActivity, useCreateActivityColumn, useDeleteActivity, useDeleteActivityColumn, useUpdateActivity, useUpdateActivityColumn, ACTIVITY_COLUMNS_KEY } from '../hooks/useActivities'
 import type { ActivityColumnPayload, ActivityPayload } from '../api/activities'
 import { PageBanner } from '../components/PageBanner'
@@ -12,6 +12,7 @@ import { useToast } from '../components/Toast'
 import type { Activity, ActivityColumn, ActivityPriority, ActivityStatus } from '../types'
 import { useAuth } from '../context/useAuth'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import { analyzeAttachments } from '../utils/aiAttachments'
 import { motion, useReducedMotion } from 'framer-motion'
 import './ActivitiesPage.css'
 
@@ -187,6 +188,8 @@ export function ActivitiesPage() {
   const [editing, setEditing] = useState<Activity | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null)
   const [form, setForm] = useState<ActivityPayload>(EMPTY_FORM)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const [analyzingFiles, setAnalyzingFiles] = useState(false)
   const [dragOver, setDragOver] = useState<ActivityStatus | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [view, setView] = useState<ActivitiesView>('kanban')
@@ -274,6 +277,7 @@ export function ActivitiesPage() {
   const openCreate = (status: ActivityStatus = columns[0]?.id ?? 'todo') => {
     setEditing(null)
     setForm({ ...EMPTY_FORM, status })
+    setSelectedFiles([])
     setFormOpen(true)
   }
 
@@ -341,6 +345,7 @@ export function ActivitiesPage() {
 
   const openEdit = (activity: Activity) => {
     setEditing(activity)
+    setSelectedFiles([])
     setForm({
       title: activity.title,
       description: activity.description ?? '',
@@ -352,18 +357,37 @@ export function ActivitiesPage() {
   }
 
   const closeForm = () => {
-    if (createActivity.isPending || updateActivity.isPending) return
+    if (createActivity.isPending || updateActivity.isPending || analyzingFiles) return
     setFormOpen(false)
     setEditing(null)
+    setSelectedFiles([])
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const payload: ActivityPayload = {
+    if (analyzingFiles || createActivity.isPending || updateActivity.isPending) return
+    let payload: ActivityPayload = {
       ...form,
       title: form.title.trim(),
       description: form.description.trim(),
       dueDate: form.dueDate || null,
+    }
+    if (!editing && selectedFiles.length) {
+      setAnalyzingFiles(true)
+      try {
+        const summary = await analyzeAttachments(
+          selectedFiles,
+          `Analise os arquivos anexados para esta atividade.\nTítulo: ${payload.title}\nDescrição da solicitação: ${payload.description || 'Não informada'}\n\nProduza um resumo objetivo dos fatos e informações relevantes, sinalize pontos que precisam de conferência profissional e limite a resposta a 2.500 caracteres.`,
+        )
+        const prefix = payload.description ? `${payload.description}\n\n` : ''
+        const summaryHeader = 'Resumo dos anexos analisados pelo Kealex AI:\n'
+        const maxSummaryLength = Math.max(0, 5000 - prefix.length - summaryHeader.length)
+        payload = { ...payload, description: `${prefix}${summaryHeader}${summary.slice(0, maxSummaryLength)}` }
+      } catch (error: unknown) {
+        toastError(safeApiErrorMessage(error, 'NÃ£o foi possÃ­vel analisar os arquivos.'))
+        setAnalyzingFiles(false)
+        return
+      }
     }
     const options = {
       onSuccess: () => {
@@ -371,9 +395,11 @@ export function ActivitiesPage() {
         // Avoid closeForm's pending guard here so successful saves dismiss the modal.
         setFormOpen(false)
         setEditing(null)
+        setSelectedFiles([])
         success(editing ? 'Atividade atualizada.' : 'Atividade criada.')
       },
       onError: (error: unknown) => toastError(safeApiErrorMessage(error, 'Não foi possível salvar a atividade.')),
+      onSettled: () => setAnalyzingFiles(false),
     }
     if (editing) updateActivity.mutate({ id: editing.id, data: payload }, options)
     else createActivity.mutate(payload, options)
@@ -545,8 +571,16 @@ export function ActivitiesPage() {
             <input className="kea-ui-input mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#087E96] focus:ring-2 focus:ring-[#087E96]/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} maxLength={180} required autoFocus />
           </label>
           <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Descrição
-            <textarea className="kea-ui-textarea mt-1.5 min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#087E96] focus:ring-2 focus:ring-[#087E96]/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} maxLength={5000} />
+            <textarea rows={5} aria-describedby="activity-description-hint" className="kea-ui-textarea mt-1.5 min-h-32 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#087E96] focus:ring-2 focus:ring-[#087E96]/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} maxLength={5000} />
+            <span id="activity-description-hint" className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-slate-500 dark:text-slate-400">Descrição longa de até 5.000 caracteres.</span>
           </label>
+          {!editing && <div>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Arquivos para análise</span>
+            <p className="mt-1 text-xs font-normal normal-case tracking-normal text-slate-500 dark:text-slate-400">O Kealex AI analisa os anexos ao salvar e inclui um resumo nesta descrição. Imagens JPG e PNG são convertidas em PDF no navegador.</p>
+            <input type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.jpg,.jpeg,.png,image/jpeg,image/png" className="sr-only" id="activity-files" onChange={(event) => { if (event.target.files) setSelectedFiles((current) => [...current, ...Array.from(event.target.files ?? [])]); event.target.value = '' }} />
+            <label htmlFor="activity-files" className="mt-2 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-[#087E96] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Paperclip size={15}/>Adicionar arquivos ou imagens</label>
+            {selectedFiles.length > 0 && <ul className="mt-2 flex flex-wrap gap-2" aria-label="Arquivos selecionados para análise">{selectedFiles.map((file, index) => <li key={`${file.name}-${file.size}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><FileText size={13} className="shrink-0 text-[#087E96]"/><span className="max-w-48 truncate">{file.name}</span><button type="button" onClick={() => setSelectedFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded p-0.5 text-slate-400 hover:text-rose-600" aria-label={`Remover ${file.name}`}><X size={13}/></button></li>)}</ul>}
+          </div>}
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Coluna
               <select className="kea-ui-select mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>{columns.map((column) => <option key={column.id} value={column.id}>{column.title}</option>)}</select>
@@ -559,8 +593,8 @@ export function ActivitiesPage() {
             </label>
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
-            <Button type="button" variant="secondary" onClick={closeForm} disabled={createActivity.isPending || updateActivity.isPending}>Cancelar</Button>
-            <Button type="submit" loading={createActivity.isPending || updateActivity.isPending} disabled={!form.title.trim() || createActivity.isPending || updateActivity.isPending}>{editing ? 'Salvar alterações' : 'Criar atividade'}</Button>
+            <Button type="button" variant="secondary" onClick={closeForm} disabled={analyzingFiles || createActivity.isPending || updateActivity.isPending}>Cancelar</Button>
+            <Button type="submit" loading={analyzingFiles || createActivity.isPending || updateActivity.isPending} disabled={!form.title.trim() || analyzingFiles || createActivity.isPending || updateActivity.isPending}>{analyzingFiles ? 'Analisando anexos…' : editing ? 'Salvar alterações' : 'Criar atividade'}</Button>
           </div>
         </form>
       </Modal>}

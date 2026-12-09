@@ -1,53 +1,31 @@
 # Fluxo de trabalho ponta a ponta
 
-O Orchestrator conduz cada demanda do entendimento ao relato final. Business, Architect, Backend e QA sempre percorrem suas etapas como checklists sequenciais; Frontend atua se houver impacto na interface. Esta pasta é declarativa: sem runtime multiagente, o Orchestrator aplica os checklists na mesma sessão e não afirma delegação paralela.
+O Orchestrator conduz cada demanda do entendimento ao relato final. Business sempre refina a solicitação primeiro. Depois, o Orchestrator seleciona especialistas conforme os impactos confirmados. QA revisa cada incremento de Frontend/Backend e a integração final. Esta estrutura é declarativa: sem runtime multiagente, as Skills são checklists sequenciais na mesma sessão.
 
-## 1. Entender e delimitar
+## 1. Refinar a demanda
 
-- Reformule o resultado pedido e identifique ator, jornada, escopo, restrições e critérios de aceite.
-- Registre o que é explícito, o que pode ser inferido com segurança e o que continua sem resposta.
-- Faça uma pergunta somente quando uma decisão bloqueia trabalho seguro ou muda materialmente o resultado. Continue tarefas independentes.
-- Classifique SIMPLE, MEDIUM ou COMPLEX conforme impacto, número de fronteiras, risco e reversibilidade.
+- Encaminhe a solicitação a Business para melhorar a escrita sem mudar sua intenção e estruturar a história, regras/fonte, critérios, exceções, permissões, privacidade e dúvidas.
+- Receba a história e separe fatos, comportamento existente, propostas e decisões pendentes.
+- Faça pergunta apenas quando uma decisão bloquear implementação segura ou mudar materialmente o resultado; continue trabalho independente.
 
-## 2. Descobrir fontes de verdade
+## 2. Descobrir e rotear
 
-- Leia `../AGENTS.md`, este mapa do projeto e as instruções locais da área alterada.
-- Inspecione o código e configuração atuais; documentação antiga não prevalece sobre implementação confirmada.
-- Para backend, mude para o repositório irmão, leia o `AGENTS.md` correspondente, catálogo e instruções do serviço antes de editar.
-- Identifique rotas, consumidores, contratos, persistência, autorização, tenant e estados de interface afetados.
+- Consulte `../AGENTS.md`, `../README.md`, `../knowledge/project-map.md`, código/configuração atuais e instruções locais relevantes.
+- Determine impacto real em frontend, backend, contratos e dados, dependências, risco e reversibilidade.
+- Consulte `delegation-rules.md`: encaminhe somente aos especialistas pertinentes. Frontend para interface; Backend para API/serviço/dados; ambos quando necessário.
+- Ative Architect para novo microserviço ou mudança estrutural relevante. Para novo serviço, Architect consulta as instruções e padrões atuais do repositório backend e enriquece a história técnica antes do Backend.
+- Quando houver dependência FE/BE, implemente e valide o pré-requisito primeiro.
 
-## 3. Planejar papéis e etapas
+## 3. Implementar e fazer QA por incremento
 
-- Siga a ordem obrigatoria de `delegation-rules.md`: Business, Architect, Backend, Frontend se houver impacto na interface, QA e validacao final do Orchestrator.
-- Business, Architect, Backend e QA nunca sao omitidos. Backend registra avaliacao mesmo quando nao ha mudanca backend; Frontend declara NAO APLICAVEL com justificativa quando nao ha impacto.
-- Complete a analise, execucao/revisao e saida verificavel de cada etapa antes do handoff seguinte.
-- Se a ferramenta não oferece subagentes, use as instruções do papel como checklist sequencial; não invente relatórios de agentes independentes.
-- Defina validação proporcional antes da implementação, respeitando pedidos do usuário e instruções da sessão sobre testes.
+- Especialista recebe história, critérios, contexto, dependências e validação permitida; verifica fontes atuais e implementa a menor mudança compatível.
+- Após cada incremento Frontend ou Backend, encaminhe o diff e critérios a QA antes do próximo especialista/handoff.
+- Resolva achados com o responsável e repita QA nas verificações afetadas. Achado crítico de integridade, autorização ou isolamento impede aprovação.
+- Não execute testes/builds neste projeto sem pedido explícito do usuário. Quando execução for permitida, QA registra comandos, resultados e limitações; inspeção estática não é teste executado.
+- Não use produção, dados reais compartilhados nem provedores pagos.
 
-## 4. Analisar domínio e arquitetura
+## 4. Validar e fechar
 
-- Business confirma regras de produto/jurídicas e distingue fatos, proposta e dúvida; não inventa prazos nem aconselhamento legal.
-- Architect avalia em toda demanda os impactos em contratos, fronteiras, consumidores, dados, segurança, escalabilidade e Clean Code; o nível de análise é proporcional ao risco.
-- Resolva inconsistências antes de implementar ou registre uma suposição de baixo risco e facilmente reversível.
-- Grave ADR ou atualize conhecimento só se houve decisão durável ou evidência nova.
-
-## 5. Implementar
-
-- O especialista de implementação identifica a menor mudança que satisfaz os critérios e preserva contratos existentes.
-- Faça a alteração autorizada, incluindo estados de erro, vazio, carregamento, segurança e acessibilidade aplicáveis.
-- Não misture refatoração ampla com entrega funcional sem necessidade.
-- Atualize documentação de uso/contrato quando o comportamento ou conhecimento do projeto mudou.
-
-## 6. Revisar e validar
-
-- Revise diff, escopo, compatibilidade, segurança, privacidade, tenant, acessibilidade e regressões pertinentes.
-- QA obrigatoriamente verifica cada criterio de aceite com inspecao e executa testes funcionais, automatizados, de integracao e regressao pertinentes ao escopo local. Registre comandos, resultados e limites; nao use producao, dados reais compartilhados nem provedores pagos.
-- Não execute testes quando o usuário ou instruções da sessão vedarem. Não chame inspeção estática de teste executado.
-- Corrija problemas encontrados e repita as verificações afetadas. Achado crítico de integridade, autorização ou isolamento impede aprovação.
-
-## 7. Fechar
-
-- Compare o resultado final com cada critério de aceite e confirme os arquivos realmente alterados.
-- Relate resumo, decisões, evidências, limitações, riscos, pendências e status verdadeiro.
-- Diferencie trabalho feito, recomendado, não verificado e bloqueado. Não declare deploy, publicação ou aprovação sem evidência e autorização.
-- Só marque COMPLETED quando não restar requisito autorizado pendente; caso contrário explique precisamente o que falta.
+- QA faz verificação integrada final dos critérios afetados e declara por critério aprovado, falhou ou não verificado.
+- Orchestrator confirma saída de Business, decisões arquiteturais quando aplicáveis, entregas especializadas e parecer QA. Relata arquivos, evidências, limitações, riscos, pendências e status real.
+- Só conclua quando não houver requisito autorizado pendente. Não declare deploy, publicação, teste ou aprovação sem evidência e autorização.

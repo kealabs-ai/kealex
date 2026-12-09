@@ -53,6 +53,7 @@ class HistoryStore {
       (task_id, execution_id, title, status, agent_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(task_id) DO UPDATE SET title = excluded.title, status = excluded.status,
       agent_id = COALESCE(excluded.agent_id, activities.agent_id), updated_at = excluded.updated_at`)
+    this.getActivity = this.database.prepare('SELECT title FROM activities WHERE task_id = ?')
     this.insertActivityEvent = this.database.prepare('INSERT OR IGNORE INTO activity_events (event_id, timestamp, event_json) VALUES (?, ?, ?)')
     this.checkHiddenEvent = this.database.prepare('SELECT 1 AS hidden FROM hidden_events WHERE event_id = ?')
   }
@@ -74,13 +75,23 @@ class HistoryStore {
       this.updateExecution.run(terminal ? event.timestamp : null, terminal ? event.timestamp : null,
         terminal || null, phase || 'IDLE', JSON.stringify(agents), event.activity || '', event.source,
         event.execution_id)
-      if (event.task_id && event.event_type.startsWith('task.')) {
+      if (event.task_id) {
+        const existing = this.getActivity.get(event.task_id)
         const status = {
           'task.created': 'QUEUED', 'task.assigned': 'QUEUED', 'task.started': 'WORKING',
           'task.completed': 'COMPLETED', 'task.blocked': 'BLOCKED',
         }[event.event_type]
-        if (status) this.upsertActivity.run(event.task_id, event.execution_id, event.activity || event.task_id,
-          status, event.agent_id || null, event.timestamp)
+        const phase = (event.phase || '').toUpperCase()
+        const agentStatus = event.status || (event.event_type === 'agent.review.started' ? 'REVIEWING' : '')
+        const testingEvent = event.event_type.startsWith('test.') || event.event_type.startsWith('build.') ||
+          (event.event_type === 'workflow.phase.changed' && /TEST|VALIDAT|QA/.test(phase)) ||
+          ['TESTING', 'VALIDATING'].includes(agentStatus)
+        const workingEvent = event.event_type === 'workflow.phase.changed' ||
+          ['ANALYZING', 'PLANNING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'WAITING_CORRECTION'].includes(agentStatus)
+        const nextStatus = status || (testingEvent ? 'IN_TEST' : workingEvent ? 'WORKING' : null)
+        if (nextStatus) this.upsertActivity.run(event.task_id, event.execution_id,
+          existing?.title || (event.event_type.startsWith('task.') ? event.activity : event.task_id),
+          nextStatus, event.agent_id || null, event.timestamp)
       }
       this.insertActivityEvent.run(event.event_id, event.timestamp, JSON.stringify(event))
       this.database.exec('COMMIT')
