@@ -4,6 +4,7 @@
   const logoUrl = document.querySelector('meta[name="kea-logo"]')?.content || ''
   let state = null
   let history = []
+  let tokenUsage = []
   let activeTab = 'office'
   let selectedAgent = null
   let compact = false
@@ -11,7 +12,7 @@
   let historyStatus = ''
   let activityFormOpen = false
   let activityFiles = []
-  let activityDraft = { title: '', description: '', agentId: '' }
+  let activityDraft = { title: '', description: '', agentId: '', creatorCli: 'codex', model: '' }
   let editingTaskId = null
   let editingTaskDraft = { title: '', description: '' }
   let draggingTaskId = null
@@ -25,18 +26,21 @@
   let executionBusy = false
   let queueCount = 0
   let selectedCli = 'codex'
+  let selectedModel = ''
 
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
   const prettyTime = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
   const stateLabels = { IDLE: 'Aguardando execução', AWAITING: 'Aguardando execução', QUEUED: 'Na fila', ANALYZING: 'Analisando', PLANNING: 'Planejando', WORKING: 'Trabalhando', IMPLEMENTING: 'Implementando', COLLABORATING: 'Em colaboração', REVIEWING: 'Revisando', VALIDATING: 'Validando', TESTING: 'Executando testes', WAITING: 'Aguardando dependência', WAITING_CORRECTION: 'Aguardando correção', NOT_APPLICABLE: 'Não aplicável', BLOCKED: 'Bloqueado', FAILED: 'Erro', COMPLETED: 'Concluído', CANCELLED: 'Cancelado', UNKNOWN: 'Não confirmado', DISCONNECTED: 'Desconectado' }
   let cliOptions = [
-    { id: 'codex', label: 'Codex' },
-    { id: 'claude', label: 'Claude Code' },
-    { id: 'copilot', label: 'GitHub Copilot' },
-    { id: 'opencode', label: 'OpenCode' },
-    { id: 'gemini', label: 'Gemini CLI' },
+    { id: 'codex', label: 'Codex', models: [{ id: '', label: 'Padrão do Codex' }] },
+    { id: 'claude', label: 'Claude Code', models: [{ id: '', label: 'Padrão do Claude' }] },
+    { id: 'copilot', label: 'GitHub Copilot', models: [{ id: '', label: 'Padrão do Copilot' }] },
+    { id: 'opencode', label: 'OpenCode', models: [{ id: '', label: 'Padrão do OpenCode' }] },
+    { id: 'gemini', label: 'Gemini CLI', models: [{ id: '', label: 'Padrão do Gemini' }] },
   ]
   const cliLabel = () => cliOptions.find((cli) => cli.id === selectedCli)?.label || 'Codex'
+  const cliModels = (cliId) => cliOptions.find((cli) => cli.id === cliId)?.models || [{ id: '', label: 'Padrão do CLI' }]
+  const modelLabel = (cliId, modelId) => cliModels(cliId).find((model) => model.id === modelId)?.label || ''
   const boardColumns = [
     { id: 'BACKLOG', label: 'Backlog' },
     { id: 'TODO', label: 'To Do' },
@@ -141,6 +145,7 @@
           <button data-tab="office" class="tab ${activeTab === 'office' ? 'selected' : ''}" role="tab" aria-selected="${activeTab === 'office'}">Escritório</button>
           <button data-tab="activity" class="tab ${activeTab === 'activity' ? 'selected' : ''}" role="tab" aria-selected="${activeTab === 'activity'}">Atividades <span>${state.events.length}</span></button>
           <button data-tab="tests" class="tab ${activeTab === 'tests' ? 'selected' : ''}" role="tab" aria-selected="${activeTab === 'tests'}">Testes</button>
+          <button data-tab="tokens" class="tab ${activeTab === 'tokens' ? 'selected' : ''}" role="tab" aria-selected="${activeTab === 'tokens'}">Consumo de tokens</button>
           <button data-tab="history" class="tab ${activeTab === 'history' ? 'selected' : ''}" role="tab" aria-selected="${activeTab === 'history'}">Histórico <span>${history.length}</span></button>
         </nav>
         <main>${renderMain()}</main>
@@ -160,6 +165,7 @@
   function renderMain() {
     if (activeTab === 'activity') return renderEvents()
     if (activeTab === 'tests') return renderTests()
+    if (activeTab === 'tokens') return renderTokenUsage()
     if (activeTab === 'history') return renderHistory()
     return renderOffice()
   }
@@ -204,8 +210,12 @@
         if (editingTaskId === task.id && backlog) {
           return `<article class="task-card task-editing"><form class="task-edit-form" data-edit-task-form="${escapeHtml(task.id)}"><label for="edit-title-${escapeHtml(task.id)}">Título</label><input id="edit-title-${escapeHtml(task.id)}" name="title" maxlength="180" required value="${escapeHtml(editingTaskDraft.title)}"><label for="edit-description-${escapeHtml(task.id)}">Descrição</label><textarea id="edit-description-${escapeHtml(task.id)}" name="description" maxlength="5000" rows="4">${escapeHtml(editingTaskDraft.description)}</textarea><div class="task-edit-actions"><button class="button subtle" type="button" data-cancel-task-edit>Cancelar</button><button class="button primary" type="submit">Salvar</button></div></form></article>`
         }
+        const manufacturer = cliOptions.find((cli) => cli.id === task.creatorCli)?.label
+        const selectedModelLabel = task.model ? modelLabel(task.creatorCli, task.model) : ''
+        const removable = task.status === 'QUEUED' && ['BACKLOG', 'TODO'].includes(column.id)
         const backlogActions = backlog ? `<button class="task-card-action" type="button" data-edit-backlog="${escapeHtml(task.id)}" aria-label="Editar ${escapeHtml(task.title)}">Editar</button><button class="task-card-action emphasize" type="button" data-prioritize-backlog="${escapeHtml(task.id)}">Priorizar · To Do</button>` : ''
-        return `<article class="task-card ${escapeHtml(task.status.toLowerCase())} ${task.priority ? 'task-prioritized' : ''}" ${backlog && editingTaskId !== task.id ? `draggable="true" data-backlog-card="${escapeHtml(task.id)}" title="Arraste para To Do para priorizar"` : ''}><div class="task-card-copy"><strong>${escapeHtml(task.title)}</strong>${task.description ? `<p>${escapeHtml(task.description)}</p>` : ''}<small>${task.priority ? 'Prioridade alta · ' : ''}${blocked ? 'Bloqueado · pode ser retomado' : column.label}${task.agentId ? ` · ${escapeHtml(task.agentId.replace('kea-', ''))}` : ''}${task.attachmentCount ? ` · ${task.attachmentCount} anexo${task.attachmentCount === 1 ? '' : 's'}` : ''}</small></div><div class="task-card-actions">${backlogActions}${done ? '<span class="task-done" aria-label="Atividade concluída">✓</span>' : `<button class="task-play" type="button" data-run-activity="${escapeHtml(task.id)}" title="Executar esta atividade" aria-label="Executar ${escapeHtml(task.title)}" ${executionBusy ? 'disabled' : ''}>▶</button>`}</div></article>`
+        const removeAction = removable ? `<button class="task-card-action danger" type="button" data-remove-activity="${escapeHtml(task.id)}" aria-label="Remover ${escapeHtml(task.title)}">Remover</button>` : ''
+        return `<article class="task-card ${escapeHtml(task.status.toLowerCase())} ${task.priority ? 'task-prioritized' : ''}" ${backlog && editingTaskId !== task.id ? `draggable="true" data-backlog-card="${escapeHtml(task.id)}" title="Arraste para To Do para priorizar"` : ''}><div class="task-card-copy"><strong>${escapeHtml(task.title)}</strong>${task.description ? `<p>${escapeHtml(task.description)}</p>` : ''}<small>${manufacturer ? `Criado por ${escapeHtml(manufacturer)}${selectedModelLabel ? ` · ${escapeHtml(selectedModelLabel)}` : ''} · ` : ''}${task.priority ? 'Prioridade alta · ' : ''}${blocked ? 'Bloqueado · pode ser retomado' : column.label}${task.agentId ? ` · ${escapeHtml(task.agentId.replace('kea-', ''))}` : ''}${task.attachmentCount ? ` · ${task.attachmentCount} anexo${task.attachmentCount === 1 ? '' : 's'}` : ''}</small></div><div class="task-card-actions">${backlogActions}${removeAction}${done ? '<span class="task-done" aria-label="Atividade concluída">✓</span>' : `<button class="task-play" type="button" data-run-activity="${escapeHtml(task.id)}" title="Executar esta atividade" aria-label="Executar ${escapeHtml(task.title)}" ${executionBusy ? 'disabled' : ''}>▶</button>`}</div></article>`
       }).join('')
       return `<section class="kanban-column kanban-${column.id.toLowerCase()}" data-drop-column="${column.id}" aria-label="${column.id === 'TODO' ? 'To Do, solte aqui para mover e priorizar cards do Backlog' : column.label}"><header><strong>${column.label}</strong><span>${columnTasks.length}</span></header><div class="kanban-cards">${cards || '<div class="kanban-empty">Sem atividades</div>'}</div></section>`
     }).join('')
@@ -214,9 +224,9 @@
     const activeAgent = state.agents.filter((agent) => ['ANALYZING', 'PLANNING', 'IMPLEMENTING', 'WORKING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING', 'WAITING_CORRECTION'].includes(agent.status)).sort((left, right) => Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0))[0]
     const owner = activeAgent ? `<div class="current-owner"><span class="eyebrow">RESPONSÁVEL PELA ETAPA ATUAL</span><strong>${escapeHtml(activeAgent.name)} · ${escapeHtml(stateLabels[activeAgent.status] || activeAgent.status)}</strong><span>${escapeHtml(activeAgent.activity)}</span></div>` : ''
     const queueLabel = executionBusy ? (queueCount ? `Fila em execução · ${queueCount}` : 'Outra execução em andamento') : `Executar todas (${pendingTasks})`
-    const flowPanel = `<section class="panel-block flow-panel"><div class="panel-title"><div><span class="eyebrow">FLUXO ATUAL</span><h3>Quadro de trabalho</h3>${owner}</div><div class="flow-actions"><button class="button primary" type="button" data-action="run-all" ${executionBusy || !pendingTasks ? 'disabled' : ''}>▶ ${queueLabel}</button><button class="button subtle" type="button" data-action="toggle-activity">＋ Informar atividade</button></div></div>${activityFormOpen ? `<form class="activity-form" data-activity-form><label for="activity-title">Título</label><input id="activity-title" name="title" maxlength="180" placeholder="Nome da atividade" required><label for="activity-description">Descrição longa</label><textarea id="activity-description" name="description" maxlength="5000" rows="5" placeholder="Descreva o contexto, o resultado esperado e os critérios da atividade…"></textarea><label for="activity-agent">Responsável</label><select id="activity-agent" name="agentId"><option value="">Sem responsável</option>${agentOptions}</select><div class="attachment-controls"><input id="activity-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="activity-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(activityFiles, 'activity')}${activityError ? `<span class="attachment-error" role="alert">${escapeHtml(activityError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão analisados ao salvar; o resumo entrará na descrição.</small>'}</div><div class="activity-form-actions"><button class="button subtle" type="button" data-action="cancel-activity">Cancelar</button><button class="button primary" type="submit">Adicionar ao fluxo</button></div></form>` : ''}<div class="kanban-board">${taskCards}</div><div class="flow-count">${state.taskCounts.total} atividades registradas · a coluna acompanha os eventos de execução dos Agents/Skills. A fila executa uma atividade por vez.</div></section>`
+    const flowPanel = `<section class="panel-block flow-panel"><div class="panel-title"><div><span class="eyebrow">FLUXO ATUAL</span><h3>Quadro de trabalho</h3>${owner}</div><div class="flow-actions"><button class="button primary" type="button" data-action="run-all" ${executionBusy || !pendingTasks ? 'disabled' : ''}>▶ ${queueLabel}</button><button class="button subtle" type="button" data-action="toggle-activity">＋ Informar atividade</button></div></div>${activityFormOpen ? `<form class="activity-form" data-activity-form><label for="activity-title">Título</label><input id="activity-title" name="title" maxlength="180" placeholder="Nome da atividade" required><label for="activity-description">Descrição longa</label><textarea id="activity-description" name="description" maxlength="5000" rows="5" placeholder="Descreva o contexto, o resultado esperado e os critérios da atividade…"></textarea><label for="activity-creator">Fabricante / criador</label><select id="activity-creator" name="creatorCli">${cliOptions.map((cli) => `<option value="${cli.id}" ${selectedCli === cli.id ? 'selected' : ''}>${escapeHtml(cli.label)}</option>`).join('')}</select><label for="activity-model">Modelo</label><select id="activity-model" name="model">${cliModels(selectedCli).map((model) => `<option value="${escapeHtml(model.id)}" ${selectedModel === model.id ? 'selected' : ''}>${escapeHtml(model.label)}</option>`).join('')}</select><label for="activity-agent">Responsável</label><select id="activity-agent" name="agentId"><option value="">Sem responsável</option>${agentOptions}</select><div class="attachment-controls"><input id="activity-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="activity-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(activityFiles, 'activity')}${activityError ? `<span class="attachment-error" role="alert">${escapeHtml(activityError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão analisados ao salvar; o resumo entrará na descrição.</small>'}</div><div class="activity-form-actions"><button class="button subtle" type="button" data-action="cancel-activity">Cancelar</button><button class="button primary" type="submit">Adicionar ao fluxo</button></div></form>` : ''}<div class="kanban-board">${taskCards}</div><div class="flow-count">${state.taskCounts.total} atividades registradas · a coluna acompanha os eventos de execução dos Agents/Skills. A fila executa uma atividade por vez.</div></section>`
     return `<section class="office-layout" aria-label="Escritório virtual isométrico">
-      <form class="prompt-composer" data-prompt-form><label for="project-prompt"><span class="eyebrow">NOVA SOLICITAÇÃO</span><strong>O que o Kea Team deve executar neste projeto?</strong></label><textarea id="project-prompt" name="prompt" maxlength="20000" rows="5" placeholder="Descreva a tarefa para o projeto aberto no VS Code…" required></textarea><div class="attachment-controls"><input id="prompt-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="prompt-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(promptFiles, 'prompt')}${promptError ? `<span class="attachment-error" role="alert">${escapeHtml(promptError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão enviados ao CLI selecionado para análise.</small>'}</div><div class="prompt-submit-row"><span class="prompt-hint">Executa com ${escapeHtml(cliLabel())} no workspace atual.</span><div class="cli-controls"><label for="cli-selector">CLI</label><select id="cli-selector" aria-label="Selecionar CLI de código" ${executionBusy ? 'disabled' : ''}>${cliOptions.map((cli) => `<option value="${cli.id}" ${selectedCli === cli.id ? 'selected' : ''}>${cli.label}</option>`).join('')}</select><button class="button primary" type="submit" ${executionBusy ? 'disabled' : ''}>Enviar para execução</button></div></div></form>
+      <form class="prompt-composer" data-prompt-form><label for="project-prompt"><span class="eyebrow">NOVA SOLICITAÇÃO</span><strong>O que o Kea Team deve executar neste projeto?</strong></label><textarea id="project-prompt" name="prompt" maxlength="20000" rows="5" placeholder="Descreva a tarefa para o projeto aberto no VS Code…" required></textarea><div class="attachment-controls"><input id="prompt-attachments" type="file" multiple accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,image/*"><label class="button subtle" for="prompt-attachments">＋ Anexar arquivos ou imagens</label>${renderAttachmentList(promptFiles, 'prompt')}${promptError ? `<span class="attachment-error" role="alert">${escapeHtml(promptError)}</span>` : '<small>Até 5 arquivos, 10 MB cada. Serão enviados ao CLI selecionado para análise.</small>'}</div><div class="prompt-submit-row"><span class="prompt-hint">Executa com ${escapeHtml(cliLabel())} no workspace atual.</span><div class="cli-controls"><label for="cli-selector">Fabricante / CLI</label><select id="cli-selector" aria-label="Selecionar fabricante ou CLI" ${executionBusy ? 'disabled' : ''}>${cliOptions.map((cli) => `<option value="${cli.id}" ${selectedCli === cli.id ? 'selected' : ''}>${escapeHtml(cli.label)}</option>`).join('')}</select><label for="model-selector">Modelo</label><select id="model-selector" aria-label="Selecionar modelo" ${executionBusy ? 'disabled' : ''}>${cliModels(selectedCli).map((model) => `<option value="${escapeHtml(model.id)}" ${selectedModel === model.id ? 'selected' : ''}>${escapeHtml(model.label)}</option>`).join('')}</select><button class="button primary" type="submit" ${executionBusy ? 'disabled' : ''}>Enviar para execução</button></div></div></form>
       ${renderCodexResponse()}${flowPanel}<div class="scene-header"><div><span class="eyebrow">PLANTA DE OPERAÇÃO</span><h2>Um time. Seis especialidades.</h2></div><div class="scene-legend"><span><i class="legend-active"></i> Em atividade</span><span><i class="legend-waiting"></i> Aguardando</span></div></div>
       <div class="virtual-room"><div class="room-grid"></div><div class="room-beam beam-left"></div><div class="room-beam beam-right"></div><div class="meeting-room"><span class="meeting-light"></span><span>SALA DE REUNIÃO</span><div class="meeting-table"></div><div class="meeting-seat"></div></div>${people}<div class="room-sign">KEA TEAM · LAB CANASTRA</div><div class="room-plants plant-a">✦</div><div class="room-plants plant-b">✦</div></div>
       <div class="lower-panels single-panel"><section class="panel-block detail-block"><div class="panel-title"><div><span class="eyebrow">ESTAÇÃO SELECIONADA</span><h3>${detail ? escapeHtml(detail.name) : 'Clique em uma estação'}</h3></div></div>${detail ? `<p class="detail-specialty">${escapeHtml(detail.specialty)}</p><div class="detail-row"><span>Estado</span><strong>${escapeHtml(stateLabels[detail.status] || detail.status)}</strong></div><div class="detail-row"><span>Origem</span><strong>${escapeHtml(detail.source || 'Sem evento recebido')}</strong></div><div class="detail-row"><span>Última atualização</span><strong>${prettyTime(detail.updatedAt)}</strong></div>` : '<p class="empty-note">Cada estação mostra somente o estado confirmado por eventos.</p>'}</section></div>
@@ -233,6 +243,17 @@
     return `<section class="data-panel"><div class="panel-title"><div><span class="eyebrow">EVIDÊNCIAS DE QUALIDADE</span><h2>Testes e builds</h2></div><span class="quiet-count">${tests.length} eventos observados</span></div><div class="event-list">${tests.map((event) => `<article class="event-row"><span class="event-time">${prettyTime(event.timestamp)}</span><span class="test-status ${event.event_type.endsWith('failed') ? 'failed' : event.event_type.endsWith('passed') || event.event_type.endsWith('completed') ? 'passed' : 'running'}">${escapeHtml(event.event_type)}</span><div><p>${escapeHtml(event.activity)}</p></div></article>`).join('') || '<div class="empty-state"><div class="empty-orbit">✓</div><strong>Nenhum teste reportado</strong><p>A extensão não inicia testes automaticamente. Eventos de teste só aparecem quando um processo ou agente os registra.</p></div>'}</div></section>`
   }
 
+  function renderTokenUsage() {
+    const totals = tokenUsage.reduce((sum, item) => ({
+      input: sum.input + item.inputTokens,
+      cached: sum.cached + item.cachedInputTokens,
+      output: sum.output + item.outputTokens,
+    }), { input: 0, cached: 0, output: 0 })
+    const number = (value) => Math.max(0, Number(value) || 0).toLocaleString('pt-BR')
+    const rows = tokenUsage.slice().reverse().map((item) => `<tr><td>${escapeHtml(item.at ? prettyTime(item.at) : '—')}</td><td>${escapeHtml(item.model || 'Padrão do Codex')}</td><td>${number(item.inputTokens)}</td><td>${number(item.cachedInputTokens)}</td><td>${number(item.outputTokens)}</td><td><strong>${number(item.inputTokens + item.outputTokens)}</strong></td></tr>`).join('')
+    return `<section class="data-panel token-panel"><div class="panel-title"><div><span class="eyebrow">USO OBSERVADO LOCALMENTE</span><h2>Consumo de tokens</h2></div><button class="button subtle" data-action="clear-token-usage" ${tokenUsage.length ? '' : 'disabled'}>Limpar registros</button></div><div class="token-metrics"><article><span>Entrada</span><strong>${number(totals.input)}</strong><small>inclui tokens do cache</small></article><article><span>Cache de entrada</span><strong>${number(totals.cached)}</strong><small>parte da entrada, não somar de novo</small></article><article><span>Saída</span><strong>${number(totals.output)}</strong><small>tokens gerados</small></article><article><span>Total</span><strong>${number(totals.input + totals.output)}</strong><small>entrada + saída</small></article></div>${rows ? `<div class="token-table-wrap"><table class="token-table"><thead><tr><th>Hora</th><th>Modelo</th><th>Entrada</th><th>Cache</th><th>Saída</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state"><div class="empty-orbit">#</div><strong>Nenhum consumo registrado</strong><p>Os totais aparecem após uma execução Codex iniciada pelo Virtual Office.</p></div>'}<p class="token-note">A extensão lê os totais JSON do Codex e guarda somente contagens resumidas no armazenamento local privado. O cache é um subconjunto da entrada. O consumo de outras CLIs não é informado nesta aba.</p></section>`
+  }
+
   function renderHistory() {
     const matching = history.filter((item) => (!historyAgent || item.agents?.includes(historyAgent)) && (!historyStatus || item.status === historyStatus))
     const rows = matching.slice().reverse().map((item) => `<article class="event-row"><span class="event-time">${prettyTime(item.startedAt)}</span><span class="test-status ${escapeHtml((item.status || 'RUNNING').toLowerCase())}">${escapeHtml(item.status || 'RUNNING')}</span><div><strong>${escapeHtml(item.phase)} · ${escapeHtml(item.activity)}</strong><p>${escapeHtml(item.id)} · ${item.eventCount} eventos · ${escapeHtml(item.agents?.join(', ') || 'sem agente identificado')}${item.finishedAt ? ` · finalizado ${prettyTime(item.finishedAt)}` : ''}</p></div></article>`).join('')
@@ -241,6 +262,7 @@
   }
 
   function bind() {
+    root.querySelector('[data-action="clear-token-usage"]')?.addEventListener('click', () => vscode.postMessage({ type: 'clear-token-usage' }))
     root.querySelectorAll('[data-remove-attachment]').forEach((button) => button.addEventListener('click', () => {
       const files = button.dataset.removeAttachment === 'activity' ? activityFiles : promptFiles
       files.splice(Number(button.dataset.index), 1)
@@ -323,6 +345,9 @@
     root.querySelectorAll('[data-prioritize-backlog]').forEach((button) => button.addEventListener('click', () => {
       vscode.postMessage({ type: 'prioritize-backlog-activity', taskId: button.dataset.prioritizeBacklog })
     }))
+    root.querySelectorAll('[data-remove-activity]').forEach((button) => button.addEventListener('click', () => {
+      vscode.postMessage({ type: 'remove-board-activity', taskId: button.dataset.removeActivity })
+    }))
     root.querySelectorAll('[data-cancel-task-edit]').forEach((button) => button.addEventListener('click', () => {
       editingTaskId = null
       editingTaskDraft = { title: '', description: '' }
@@ -351,7 +376,7 @@
       if (submit) { submit.disabled = true; submit.textContent = 'Salvando atividade…' }
       try {
         const attachments = await serializeAttachments(activityFiles)
-        vscode.postMessage({ type: 'create-activity', title, description: String(data.get('description') || '').trim(), agentId: String(data.get('agentId') || ''), attachments })
+        vscode.postMessage({ type: 'create-activity', title, description: String(data.get('description') || '').trim(), agentId: String(data.get('agentId') || ''), creatorCli: String(data.get('creatorCli') || selectedCli), model: String(data.get('model') || ''), attachments })
         activityFiles = []
         activityDraft = { title: '', description: '', agentId: '' }
         activityError = ''
@@ -385,8 +410,19 @@
     })
     root.querySelector('#cli-selector')?.addEventListener('change', (event) => {
       selectedCli = event.target.value
+      selectedModel = ''
       vscode.postMessage({ type: 'select-cli', cliId: selectedCli })
       render()
+    })
+    root.querySelector('#model-selector')?.addEventListener('change', (event) => {
+      selectedModel = event.target.value
+      vscode.postMessage({ type: 'select-model', model: selectedModel })
+    })
+    root.querySelector('#activity-creator')?.addEventListener('change', (event) => {
+      const modelSelect = root.querySelector('#activity-model')
+      const availableModels = cliModels(event.target.value)
+      modelSelect.innerHTML = availableModels.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}</option>`).join('')
+      modelSelect.value = availableModels[0]?.id || ''
     })
     root.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => { activeTab = button.dataset.tab; render() }))
     root.querySelectorAll('[data-agent]').forEach((button) => button.addEventListener('click', () => { selectedAgent = button.dataset.agent; render() }))
@@ -406,8 +442,10 @@
     } else if (event.data?.type === 'state') {
       state = event.data.state
       history = event.data.history || []
+      tokenUsage = Array.isArray(event.data.tokenUsage) ? event.data.tokenUsage : []
       if (Array.isArray(event.data.cliOptions) && event.data.cliOptions.length) cliOptions = event.data.cliOptions
       selectedCli = cliOptions.some((cli) => cli.id === event.data.selectedCli) ? event.data.selectedCli : 'codex'
+      selectedModel = cliModels(selectedCli).some((model) => model.id === event.data.selectedModel) ? event.data.selectedModel : ''
       fullscreen = event.data.fullscreen === true
       executionBusy = event.data.executionBusy === true
       queueCount = Number(event.data.queueCount) || 0

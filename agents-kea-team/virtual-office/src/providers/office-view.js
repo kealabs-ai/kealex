@@ -16,6 +16,8 @@ class OfficeViewProvider {
     this.executionBusy = false
     this.queueCount = 0
     this.selectedCli = 'codex'
+    this.selectedModel = ''
+    this.tokenUsage = []
     this.cliOptions = listCliAdapters()
   }
 
@@ -39,7 +41,7 @@ class OfficeViewProvider {
   }
 
   publishOne(webview) {
-    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, cliOptions: this.cliOptions })
+    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
     if (this.codexResponse) webview.postMessage({ type: 'codex-response', ...this.codexResponse })
   }
 
@@ -50,7 +52,7 @@ class OfficeViewProvider {
   }
 
   publish() {
-    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, cliOptions: this.cliOptions })
+    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
   }
 
   toggleFullscreen() {
@@ -92,13 +94,16 @@ class OfficeViewProvider {
     if (message.type === 'select-cli' && typeof message.cliId === 'string' && message.cliId.length <= 30) {
       vscode.commands.executeCommand('keaTeam.selectCli', message.cliId)
     }
+    if (message.type === 'select-model' && typeof message.model === 'string' && message.model.length <= 100) {
+      vscode.commands.executeCommand('keaTeam.selectModel', message.model)
+    }
     if (message.type === 'create-activity') {
       if (typeof message.title !== 'string' || message.title.length > 180 ||
           (message.description !== undefined && (typeof message.description !== 'string' || message.description.length > 5000)) ||
           (message.attachments !== undefined && (!Array.isArray(message.attachments) || message.attachments.length > 5)) ||
           (message.agentId !== '' && !AGENTS.some((agent) => agent.id === message.agentId))) {
         vscode.window.showWarningMessage('Informe uma atividade válida e escolha um agente disponível.')
-      } else vscode.commands.executeCommand('keaTeam.createActivity', { title: message.title, description: message.description || '', agentId: message.agentId || undefined, attachments: message.attachments || [] })
+      } else vscode.commands.executeCommand('keaTeam.createActivity', { title: message.title, description: message.description || '', agentId: message.agentId || undefined, creatorCli: message.creatorCli, model: message.model, attachments: message.attachments || [] })
     }
     if (message.type === 'edit-backlog-activity') {
       if (typeof message.taskId !== 'string' || message.taskId.length > 100 || typeof message.title !== 'string' || message.title.length > 180 || typeof message.description !== 'string' || message.description.length > 5000) {
@@ -107,6 +112,9 @@ class OfficeViewProvider {
     }
     if (message.type === 'prioritize-backlog-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) {
       vscode.commands.executeCommand('keaTeam.prioritizeBacklogActivity', message.taskId)
+    }
+    if (message.type === 'remove-board-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) {
+      vscode.commands.executeCommand('keaTeam.removeBoardActivity', message.taskId)
     }
     if (message.type === 'run-activity' && typeof message.taskId === 'string' && message.taskId.length <= 100) vscode.commands.executeCommand('keaTeam.runActivity', message.taskId)
     if (message.type === 'run-all-activities') vscode.commands.executeCommand('keaTeam.runAllActivities')
@@ -120,6 +128,7 @@ class OfficeViewProvider {
     if (message.type === 'stop') vscode.commands.executeCommand('keaTeam.stopExecution')
     if (message.type === 'export-history') vscode.commands.executeCommand('keaTeam.exportHistory')
     if (message.type === 'clear-history') vscode.commands.executeCommand('keaTeam.clearHistory')
+    if (message.type === 'clear-token-usage') vscode.commands.executeCommand('keaTeam.clearTokenUsage')
   }
 
   dispose() { this.disposables.forEach((item) => item.dispose()); this.fullscreenPanel?.dispose(); this.views.clear() }
