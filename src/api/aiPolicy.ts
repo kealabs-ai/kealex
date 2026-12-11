@@ -1,4 +1,5 @@
 import { api } from './client'
+import { readAccessToken } from '../utils/authSessionStorage'
 
 export type AIPolicy = {
   plan_key: string
@@ -24,7 +25,12 @@ export type AIUserPolicy = {
 export type AIUserPolicyInput = Partial<AIUserPolicy>
 
 export const aiPolicyApi = {
-  effective: () => api.get<AIPolicy>('/k1/lex/ia/politica').then((r) => r.data),
+  effective: (accessToken?: string) => {
+    const token = accessToken || readAccessToken()
+    return api.get<AIPolicy>('/k1/lex/ia/politica', {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }).then((r) => r.data)
+  },
   listPlans: () => api.get<AIPolicy[]>('/k1/lex/ia/admin/politicas').then((r) => r.data),
   savePlan: (plan: AIPolicy) => api.put<AIPolicy>(`/k1/lex/ia/admin/politicas/${plan.plan_key}`, plan).then((r) => r.data),
   getUser: (userId: string) => api.get<AIUserPolicy & { user_id: string }>(`/k1/lex/ia/admin/usuarios/${userId}`).then((r) => r.data),

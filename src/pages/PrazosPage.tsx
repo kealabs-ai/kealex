@@ -6,12 +6,13 @@ import { usePrazos, usePrazosVencendo, useCreatePrazo, useUpdatePrazo, useDelete
 import { useProcessos } from '../hooks/useProcessos'
 import { Modal } from '../components/Modal'
 import { Calendar } from '../components/Calendar'
-import { DataCard, SkeletonRow, EmptyState, StatCard } from '../components/Cards'
+import { DataCard, SkeletonRow, EmptyState } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { statusPrazoBadge } from '../components/Badge'
 import { Button, Input, Select, Textarea } from '../components/UI'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Prazo, StatusPrazo } from '../types'
 
 type FormData = { processoId: string; titulo: string; descricao: string; dataVencimento: string; status?: StatusPrazo }
@@ -20,9 +21,10 @@ import { diasRestantes } from '../utils/formatters'
 
 export function PrazosPage() {
   const { user } = useAuth()
-  const { data: prazos, isLoading, error } = usePrazos()
-  const { data: vencendo } = usePrazosVencendo(7)
-  const { data: processos } = useProcessos()
+  const isCliente = user?.role === 'cliente'
+  const { data: prazos, isLoading, error } = usePrazos(!isCliente)
+  const { data: vencendo } = usePrazosVencendo(7, !isCliente)
+  const { data: processos } = useProcessos(!isCliente)
   const create = useCreatePrazo()
   const update = useUpdatePrazo()
   const remove = useDeletePrazo()
@@ -32,10 +34,8 @@ export function PrazosPage() {
   const [search, setSearch] = useState('')
   const { register, handleSubmit, reset } = useForm<FormData>()
 
-  const isCliente = user?.role === 'cliente'
-
   if (error) {
-    console.error('Erro ao carregar prazos:', error)
+    console.error('Erro ao carregar prazos')
   }
 
   const prazosList = Array.isArray(prazos) ? prazos : []
@@ -52,11 +52,25 @@ export function PrazosPage() {
   const filtered = prazosList.filter((p) => p?.titulo && p.titulo.toLowerCase().includes(search.toLowerCase()))
 
   const stats = [
-    { label: 'Total', value: prazosList.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <Clock size={18} /> },
-    { label: 'Pendentes', value: prazosList.filter((p) => p?.status === 'pendente').length, gradient: 'linear-gradient(135deg,#f59e0b,#d97706)', icon: <Clock size={18} /> },
-    { label: 'Concluídos', value: prazosList.filter((p) => p?.status === 'concluido').length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <CheckCircle size={18} /> },
-    { label: 'Vencidos', value: prazosList.filter((p) => p?.status === 'vencido').length, gradient: 'linear-gradient(135deg,#ef4444,#dc2626)', icon: <AlertTriangle size={18} /> },
+    { label: 'Total', detail: 'Prazos cadastrados', value: prazosList.length, icon: <Clock size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Pendentes', detail: 'Aguardando conclusão', value: prazosList.filter((p) => p?.status === 'pendente').length, icon: <Clock size={17} className="text-amber-600 dark:text-amber-300" /> },
+    { label: 'Concluídos', detail: 'Prazos finalizados', value: prazosList.filter((p) => p?.status === 'concluido').length, icon: <CheckCircle size={17} className="text-emerald-600 dark:text-emerald-300" /> },
+    { label: 'Vencidos', detail: 'Fora do prazo', value: prazosList.filter((p) => p?.status === 'vencido').length, icon: <AlertTriangle size={17} className="text-rose-600 dark:text-rose-300" /> },
   ]
+
+  if (isCliente) {
+    return (
+      <div className="kea-process-page kea-deadline-page">
+        <TopBar title="" hideModuleBar />
+        <div className="kea-process-content">
+          <PageBanner title="Prazos" description="A consulta individual ainda não está disponível." />
+          <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
+            O acesso depende de um vínculo seguro entre seu login e o cadastro de cliente. Entre em contato com o escritório para consultar seus prazos enquanto esse vínculo é configurado.
+          </section>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="kea-process-page kea-deadline-page">
@@ -67,8 +81,13 @@ export function PrazosPage() {
           description={isCliente ? "Acompanhe os prazos dos seus processos." : "Controle prazos processuais e acompanhe vencimentos dos processos."}
           action={!isCliente && <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Prazo</Button>}
         />
-        <div className="kea-deadline-stats grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.08} />)}
+        <div className="kea-deadline-stats grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de prazos">
+          {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+            <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+            {stat.icon}
+            <strong className="col-span-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{stat.value}</strong>
+            <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+          </Card>)}
         </div>
 
         {vencendoList.length > 0 && (

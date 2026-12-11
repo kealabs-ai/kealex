@@ -1,8 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { aiPolicyApi } from '../api/aiPolicy'
+import { useAuth } from '../context/useAuth'
 
 export function useAIPolicy() {
-  return useQuery({ queryKey: ['ai-policy', 'effective'], queryFn: aiPolicyApi.effective })
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['ai-policy', 'effective', user?.tenantId],
+    queryFn: () => aiPolicyApi.effective(user?.accessToken),
+    // ProtectedLayout invokes this hook before redirecting anonymous sessions.
+    // Do not send an unauthenticated request during that render.
+    enabled: Boolean(user?.accessToken),
+    retry: false,
+    staleTime: 30_000,
+  })
 }
 
 export function useAIPlanPolicies() {

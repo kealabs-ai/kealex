@@ -9,16 +9,21 @@ import { useToast } from '../components/Toast'
 import { PageBanner } from '../components/PageBanner'
 import { useQuery } from '@tanstack/react-query'
 import { keaCreditsApi, KEA_CREDITS_QUERY_KEY } from '../api/keaCredits'
+import { keaCreditsErrorMessage } from '../utils/keaCreditsErrorMessage'
+import { useAuth } from '../context/useAuth'
 
 export function KeaStorePage() {
   const [topUpOpen, setTopUpOpen] = useState(false)
+  const { user } = useAuth()
   const navigate = useNavigate()
   const { warning } = useToast()
   const walletQuery = useQuery({
     queryKey: KEA_CREDITS_QUERY_KEY,
-    queryFn: keaCreditsApi.wallet,
+    queryFn: () => keaCreditsApi.wallet(user?.accessToken),
+    enabled: Boolean(user?.accessToken),
     staleTime: 5_000,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => query.state.status === 'error' ? false : 30_000,
+    retry: false,
   })
 
   const handleServiceAction = (service: KeaStoreService) => {
@@ -34,7 +39,7 @@ export function KeaStorePage() {
       <div className="kea-process-content">
         <PageBanner section="Ecossistema" title="Kea Store" description="Acesse automações, consultas e serviços para acompanhar cada etapa do trabalho jurídico." />
 
-        <WalletBalance onRecharge={() => setTopUpOpen(true)} balance={walletQuery.data?.saldoKeaCredits} isLoading={walletQuery.isLoading} isError={walletQuery.isError} />
+        <WalletBalance onRecharge={() => setTopUpOpen(true)} onRetry={() => void walletQuery.refetch()} balance={walletQuery.data?.saldoKeaCredits} isLoading={walletQuery.isLoading} isFetching={walletQuery.isFetching} errorMessage={walletQuery.isError ? keaCreditsErrorMessage(walletQuery.error, 'Não foi possível atualizar o saldo.') : undefined} />
 
         <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
           <Info size={17} className="mt-0.5 shrink-0 text-orange-500" />

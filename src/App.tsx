@@ -12,6 +12,8 @@ import { LGPDPage } from './pages/site/LGPDPage'
 import { TermosPage } from './pages/site/TermosPage'
 import { ProcessosPage } from './pages/ProcessosPage'
 import { DocumentosPage } from './pages/DocumentosPage'
+import { ContratosPage } from './pages/ContratosPage'
+import { CalculadorasPage } from './pages/CalculadorasPage'
 import { PrazosPage } from './pages/PrazosPage'
 import { ActivitiesPage } from './pages/ActivitiesPage'
 import { FinanceiroPage } from './pages/FinanceiroPage'
@@ -33,6 +35,9 @@ import { EquipeEscritorioPage } from './pages/EquipeEscritorioPage'
 import { PerfilPage } from './pages/PerfilPage'
 import { IntegracaoOrgaosPage } from './pages/IntegracaoOrgaosPage'
 import { KeaStorePage } from './pages/KeaStorePage'
+import { GestaoDashboardPage } from './pages/GestaoDashboardPage'
+import { GestaoCreditosPage } from './pages/GestaoCreditosPage'
+import { AcompanharProcessoPage } from './pages/AcompanharProcessoPage'
 import { CertificatesPage } from './pages/CertificatesPage'
 import { ConsultaJusticaEleitoralPage, ConsultaJusticaEstadualPage, ConsultaJusticaFederalPage, ConsultaJusticaMilitarPage, ConsultaJusticaTrabalhoPage, ConsultaTribunaisSuperioresPage } from './pages/ConsultaTribunaisSuperioresPage'
 import { AssinaturaPage } from './pages/site/AssinaturaPage'
@@ -71,6 +76,8 @@ export default function App() {
                   <Route path="/app" element={<Navigate to="/processos" replace />} />
                   <Route path="/processos" element={<ProcessosPage />} />
                   <Route path="/documentos" element={<DocumentosPage />} />
+                  <Route path="/contratos" element={<ContratosPage />} />
+                  <Route path="/calculadoras" element={<CalculadorasPage />} />
                   <Route path="/prazos" element={<PrazosPage />} />
                   <Route path="/atividades" element={<ActivitiesPage />} />
                   <Route path="/financeiro" element={<FinanceiroPage />} />
@@ -79,6 +86,9 @@ export default function App() {
                   <Route path="/equipe" element={<EquipeEscritorioPage />} />
                   <Route path="/clientes" element={<ClientesPage />} />
                   <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/gestao/dashboard" element={<GestaoDashboardPage />} />
+                  <Route path="/gestao/creditos" element={<GestaoCreditosPage />} />
+                  <Route path="/acompanhar-processo" element={<AcompanharProcessoPage />} />
                   <Route path="/ia" element={<IAPage />} />
                   <Route path="/configuracoes/ia" element={<MinhaIAPage />} />
                   <Route path="/meus-agents" element={<MeusAgentsPage />} />

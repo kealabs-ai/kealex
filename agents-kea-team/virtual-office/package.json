@@ -1,0 +1,55 @@
+{
+  "name": "kea-virtual-office",
+  "displayName": "KEA TEAM - LAB CANASTRA",
+  "description": "Local visual activity monitor for the Kea Agents Team.",
+  "version": "0.3.3",
+  "publisher": "kealabs",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kealabs-ai/kealex.git",
+    "directory": "agents-kea-team/virtual-office"
+  },
+  "engines": { "vscode": "^1.101.0" },
+  "categories": ["Other", "Visualization"],
+  "keywords": ["kea", "agents", "virtual-office", "codex", "claude-code", "copilot", "opencode", "gemini-cli"],
+  "main": "./src/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "test": "node --test tests/unit/*.test.cjs",
+    "package": "vsce package --no-dependencies"
+  },
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "keaTeam", "title": "Kea Team", "icon": "assets/icons/kea-team.svg" }] },
+    "views": { "keaTeam": [{ "id": "keaTeam.virtualOffice", "name": "Lab Canastra", "type": "webview", "visibility": "visible" }] },
+    "commands": [
+      { "command": "keaTeam.openOffice", "title": "Kea Team: Open Virtual Office" },
+      { "command": "keaTeam.executePrompt", "title": "Kea Team: Execute Prompt" },
+      { "command": "keaTeam.showAgents", "title": "Kea Team: Show Active Agents" },
+      { "command": "keaTeam.stopExecution", "title": "Kea Team: Stop Execution" },
+      { "command": "keaTeam.showHistory", "title": "Kea Team: Show Execution History" },
+      { "command": "keaTeam.showEventConsole", "title": "Kea Team: Show Event Console" },
+      { "command": "keaTeam.resetOffice", "title": "Kea Team: Reset Office" },
+      { "command": "keaTeam.toggleFullscreen", "title": "Kea Team: Toggle Fullscreen" },
+      { "command": "keaTeam.testIntegration", "title": "Kea Team: Test Integration" },
+      { "command": "keaTeam.demoMode", "title": "Kea Team: Demo Mode" }
+    ],
+    "configuration": {
+      "title": "Kea Virtual Office",
+      "properties": {
+        "keaVirtualOffice.enableCodexCli": { "type": "boolean", "default": true, "description": "Allow the office composer and activity board to start the selected code CLI." },
+        "keaVirtualOffice.codexExecutablePath": { "type": "string", "default": "", "description": "Optional absolute path to codex.exe (Windows) or codex. Defaults to the Codex CLI bundled with the OpenAI VS Code extension, then PATH." },
+        "keaVirtualOffice.claudeExecutablePath": { "type": "string", "default": "", "description": "Optional path to the Claude Code CLI executable. Defaults to claude from PATH." },
+        "keaVirtualOffice.copilotExecutablePath": { "type": "string", "default": "", "description": "Optional path to the GitHub Copilot CLI executable. Defaults to copilot from PATH." },
+        "keaVirtualOffice.opencodeExecutablePath": { "type": "string", "default": "", "description": "Optional path to the OpenCode CLI executable. Defaults to opencode from PATH." },
+        "keaVirtualOffice.geminiExecutablePath": { "type": "string", "default": "", "description": "Optional path to the Gemini CLI executable. Defaults to gemini from PATH." },
+        "keaVirtualOffice.maxHistory": { "type": "number", "default": 200, "minimum": 20, "maximum": 1000, "description": "Maximum number of execution summaries and activity histories stored in SQLite." },
+        "keaVirtualOffice.maxEventBytes": { "type": "number", "default": 2097152, "minimum": 65536, "maximum": 16777216, "description": "Rotate the local JSONL event log after this size." }
+      }
+    }
+  },
+  "devDependencies": { "@vscode/vsce": "^3.2.0" }
+}

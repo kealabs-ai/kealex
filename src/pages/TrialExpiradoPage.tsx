@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { Lock, CheckCircle2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import logo from '../assets/logotipo_kealex.png'
 import { PLANOS_CONFIG } from '../api/assinatura'
 import { assinaturaApi } from '../api/assinatura'
@@ -16,7 +16,7 @@ export function TrialExpiradoPage() {
   const [planoSelecionado, setPlanoSelecionado] = useState<'starter' | 'professional'>('professional')
   const { data: billingStatus } = useQuery({
     queryKey: ['billing-status'],
-    queryFn: assinaturaApi.billingStatus,
+    queryFn: () => assinaturaApi.billingStatus(user?.accessToken),
     enabled: Boolean(user),
     refetchInterval: user ? 10000 : false,
   })

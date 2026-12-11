@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Gavel, Plus, Calendar, MapPin, Users, Sparkles, ChevronDown, ChevronUp, Clock } from 'lucide-react'
+import { Gavel, Plus, Calendar, MapPin, Users, ClipboardList, ChevronDown, ChevronUp, Clock } from 'lucide-react'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
-import { DataCard, EmptyState, StatCard, SkeletonRow } from '../components/Cards'
+import { DataCard, EmptyState, SkeletonRow } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { Modal } from '../components/Modal'
 import { Button, Input, Select, Textarea } from '../components/UI'
 import { useAudiencias, useCreateAudiencia, useUpdateAudiencia } from '../hooks/useIntimacoes'
-import type { StatusAudiencia } from '../types'
+import type { Audiencia, StatusAudiencia } from '../types'
 
 const statusConfig: Record<StatusAudiencia, { label: string; color: string }> = {
   agendada: { label: 'Agendada', color: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/20' },
@@ -28,36 +29,48 @@ export function AudienciasPage() {
   const update = useUpdateAudiencia()
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [gerandoRoteiro, setGerandoRoteiro] = useState<string | null>(null)
+  const [salvandoRoteiro, setSalvandoRoteiro] = useState<string | null>(null)
   const { register, handleSubmit, reset } = useForm<FormData>()
 
   const audiencias = Array.isArray(data) ? data : []
 
   const stats = [
-    { label: 'Total', value: audiencias.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <Gavel size={18} /> },
-    { label: 'Agendadas', value: audiencias.filter((a) => a.status === 'agendada').length, gradient: 'linear-gradient(135deg,#6366f1,#4f46e5)', icon: <Calendar size={18} /> },
-    { label: 'Realizadas', value: audiencias.filter((a) => a.status === 'realizada').length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <Gavel size={18} /> },
-    { label: 'Canceladas', value: audiencias.filter((a) => a.status === 'cancelada').length, gradient: 'linear-gradient(135deg,#f43f5e,#e11d48)', icon: <Gavel size={18} /> },
+    { label: 'Total', detail: 'Audiências cadastradas', value: audiencias.length, icon: <Gavel size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Agendadas', detail: 'Compromissos previstos', value: audiencias.filter((a) => a.status === 'agendada').length, icon: <Calendar size={17} className="text-indigo-600 dark:text-indigo-300" /> },
+    { label: 'Realizadas', detail: 'Audiências concluídas', value: audiencias.filter((a) => a.status === 'realizada').length, icon: <Gavel size={17} className="text-emerald-600 dark:text-emerald-300" /> },
+    { label: 'Canceladas', detail: 'Audiências canceladas', value: audiencias.filter((a) => a.status === 'cancelada').length, icon: <Gavel size={17} className="text-rose-600 dark:text-rose-300" /> },
   ]
 
   const onSubmit = (data: FormData) => {
+    const audiencia: Omit<Audiencia, 'id' | 'createdAt' | 'updatedAt'> = {
+      processoId: '',
+      processoTitulo: data.processoTitulo,
+      tipo: data.tipo,
+      dataHora: data.dataHora,
+      local: data.local,
+      juiz: data.juiz,
+      partes: data.partes,
+      observacoes: data.observacoes,
+      status: 'agendada',
+    }
     create.mutate(
-      { processoId: '', ...data, status: 'agendada' } as any,
+      audiencia,
       { onSuccess: () => { reset(); setOpen(false) } }
     )
   }
 
-  const gerarRoteiro = (id: string) => {
+  const criarRoteiroBase = (id: string) => {
     const aud = audiencias.find((a) => a.id === id)
     if (!aud) return
-    setGerandoRoteiro(id)
-    const roteiro = `## Roteiro Gerado por IA — ${aud.tipo}\n\n**Processo:** ${aud.processoTitulo}\n\n### Objetivos da Audiência:\n1. Apresentar teses principais\n2. Ouvir testemunhas arroladas\n3. Requerer produção de provas\n\n### Perguntas para Testemunhas:\n- Descreva os fatos ocorridos\n- Confirma que estava presente no local?\n- Qual sua relação com as partes?\n\n### Teses de Blindagem:\n- Documentação probatória robusta\n- Precedentes favoráveis no STJ/STF\n\n### Pedidos a Formular:\n- Juntada de documentos\n- Oitiva de testemunhas\n- Perícia técnica (se cabível)`
-    setTimeout(() => {
-      update.mutate(
-        { id, data: { roteiro } },
-        { onSuccess: () => { setGerandoRoteiro(null); setExpanded(id) } }
-      )
-    }, 1500)
+    setSalvandoRoteiro(id)
+    const roteiro = `## Modelo genérico de referência — revisar e adequar\n\n**Audiência:** ${aud.tipo}\n**Processo / título:** ${aud.processoTitulo}\n\nEste modelo não foi gerado por inteligência artificial e não considera os fatos, documentos ou teses do caso. Revise e adapte todo o conteúdo antes de usar.\n\n### Objetivos a avaliar\n- Defina os objetivos conforme os fatos e os pedidos do caso.\n- Confirme quais pessoas precisam ser ouvidas e em que condição.\n- Verifique as provas requeridas e as decisões já proferidas.\n\n### Perguntas a preparar\n- Elabore perguntas específicas após revisar os autos e os documentos.\n- Confirme pertinência, clareza e adequação jurídica de cada pergunta.\n\n### Pontos para revisão profissional\n- Teses e fundamentos aplicáveis ao caso.\n- Documentos e demais provas disponíveis ou pendentes.\n- Pedidos que podem ser formulados, conforme o andamento processual.`
+    update.mutate(
+      { id, data: { roteiro } },
+      {
+        onSuccess: () => setExpanded(id),
+        onSettled: () => setSalvandoRoteiro(null),
+      },
+    )
   }
 
   return (
@@ -66,11 +79,16 @@ export function AudienciasPage() {
       <div className="kea-process-content">
         <PageBanner
           title="Audiências Estratégicas"
-          description="Prepare audiências com roteiros inteligentes e acompanhe os próximos compromissos."
+          description="Acompanhe compromissos e crie modelos genéricos de roteiro para revisão profissional."
           action={<Button icon={<Plus size={15} />} onClick={() => setOpen(true)}>Nova Audiência</Button>}
         />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.07} />)}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de audiências">
+          {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+            <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+            {stat.icon}
+            <strong className="col-span-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{stat.value}</strong>
+            <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+          </Card>)}
         </div>
 
         <DataCard delay={0.2}>
@@ -78,7 +96,7 @@ export function AudienciasPage() {
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Próximas Audiências</p>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-indigo-950/30">
+          <div className="grid gap-3 p-4">
             {isLoading ? (
               [...Array(3)].map((_, i) => <SkeletonRow key={i} variant="list" />)
             ) : audiencias.length === 0 ? (
@@ -97,7 +115,8 @@ export function AudienciasPage() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.06 }}
-                      className="p-4 hover:bg-slate-50 dark:hover:bg-indigo-950/20 transition-all duration-200"
+                      className="rounded-xl border border-slate-200 border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900"
+                      style={{ borderLeftColor: aud.status === 'realizada' ? '#10b981' : aud.status === 'cancelada' ? '#f43f5e' : aud.status === 'adiada' ? '#f59e0b' : '#6366f1' }}
                     >
                       <div className="flex items-start gap-4">
                         <div className={`shrink-0 text-center p-2.5 rounded-xl min-w-[52px] ${isFutura ? 'bg-indigo-600 shadow-md shadow-indigo-600/30' : 'bg-slate-100 dark:bg-slate-800'}`}>
@@ -150,8 +169,8 @@ export function AudienciasPage() {
                               >
                                 <div className="mt-3 p-4 bg-indigo-950/30 border border-indigo-500/15 rounded-xl">
                                   <div className="flex items-center gap-2 mb-2">
-                                    <Sparkles size={13} className="text-indigo-400" />
-                                    <span className="text-xs font-semibold text-indigo-400">Roteiro Estratégico</span>
+                                    <ClipboardList size={13} className="text-indigo-400" />
+                                    <span className="text-xs font-semibold text-indigo-400">Modelo genérico — requer revisão</span>
                                   </div>
                                   <pre className="text-xs text-slate-300 whitespace-pre-wrap font-sans leading-relaxed">
                                     {aud.roteiro}
@@ -172,12 +191,12 @@ export function AudienciasPage() {
                             </button>
                           ) : (
                             <button
-                              onClick={() => gerarRoteiro(aud.id)}
-                              disabled={gerandoRoteiro === aud.id}
+                              onClick={() => criarRoteiroBase(aud.id)}
+                              disabled={salvandoRoteiro === aud.id}
                               className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-500/30 hover:bg-violet-50 dark:hover:bg-violet-500/10 rounded-lg transition-all disabled:opacity-60"
                             >
-                              <Sparkles size={11} className={gerandoRoteiro === aud.id ? 'animate-spin' : ''} />
-                              {gerandoRoteiro === aud.id ? 'Gerando...' : 'Gerar IA'}
+                              <ClipboardList size={11} />
+                              {salvandoRoteiro === aud.id ? 'Salvando...' : 'Criar roteiro-base'}
                             </button>
                           )}
                         </div>

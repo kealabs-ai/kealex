@@ -71,7 +71,22 @@ export interface Cliente extends BaseEntity {
   email: string
   telefone?: string
   cpfCnpj?: string
+  cep?: string
   endereco?: string
+  cidade?: string
+  estado?: string
+  rg?: string
+  orgaoExpedidor?: string
+  nacionalidade?: string
+  estadoCivil?: string
+  profissao?: string
+  dataNascimento?: string
+  razaoSocial?: string
+  nomeFantasia?: string
+  inscricaoEstadual?: string
+  inscricaoMunicipal?: string
+  representanteLegal?: string
+  whatsapp?: string
   observacoes?: string
 }
 
@@ -164,6 +179,7 @@ export interface AuthUser {
   nome: string
   email: string
   role: Role
+  permissions?: string[]
   accessToken: string
   subscriptionStatus?: SubscriptionStatus | string | null
   tenantAtivo?: boolean
@@ -187,7 +203,8 @@ export interface AgenteIA extends BaseEntity {
   nome: string
   descricao?: string
   provider: AIProvider
-  api_key: string
+  api_key?: string
+  configured?: boolean
   modelo: string
   max_tokens: number
   system_prompt?: string

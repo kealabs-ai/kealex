@@ -1,0 +1,8 @@
+.vscode/**
+tests/**
+scripts/build.mjs
+scripts/lint.mjs
+**/*.test.cjs
+node_modules/**
+.gitignore
+AGENTS.md

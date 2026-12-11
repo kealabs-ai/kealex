@@ -1,42 +1,58 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, UserCheck, Search, Phone, Mail, AlertTriangle } from 'lucide-react'
+import { Plus, Pencil, Trash2, UserCheck, Search, Phone, Mail, AlertTriangle, Fingerprint, MapPin, Eye } from 'lucide-react'
 import { useClientes, useCreateCliente, useUpdateCliente, useDeleteCliente } from '../hooks/useClientes'
 import { Modal } from '../components/Modal'
-import { DataCard, SkeletonRow, EmptyState, StatCard } from '../components/Cards'
-import { Button, Input, Textarea } from '../components/UI'
+import { SkeletonRow, EmptyState } from '../components/Cards'
+import { Button } from '../components/UI'
+import { Card, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { ClienteFormModal, type ClienteFormData } from '../components/ClienteFormModal'
+import { ClienteDetailsModal } from '../components/ClienteDetailsModal'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
+import { useToast } from '../components/Toast'
 import type { Cliente } from '../types'
-
-type FormData = {
-  nome: string; email: string; telefone?: string
-  cpfCnpj?: string; endereco?: string; observacoes?: string
-}
+import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import './ClientesPage.css'
 
 export function ClientesPage() {
   const { data: clientes, isLoading, error } = useClientes()
   const create = useCreateCliente()
   const update = useUpdateCliente()
   const remove = useDeleteCliente()
+  const { error: showError } = useToast()
   const [editing, setEditing] = useState<Cliente | null>(null)
+  const [viewing, setViewing] = useState<Cliente | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Cliente | null>(null)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const { register, handleSubmit, reset } = useForm<FormData>()
 
   if (error) console.error('Erro ao carregar clientes')
 
   // Garantir que seja array
   const clientesList = Array.isArray(clientes) ? clientes : []
 
-  const openCreate = () => { reset({}); setEditing(null); setOpen(true) }
-  const openEdit = (c: Cliente) => { reset(c); setEditing(c); setOpen(true) }
+  const openCreate = () => { setEditing(null); setOpen(true) }
+  const openEdit = (c: Cliente) => { setEditing(c); setOpen(true) }
   const close = () => setOpen(false)
-  const onSubmit = (data: FormData) => {
-    if (editing) update.mutate({ id: editing.id, data }, { onSuccess: close })
-    else create.mutate(data as any, { onSuccess: close })
+  const onSubmit = (data: ClienteFormData) => {
+    const clean = (value: string | null | undefined) => (value ?? '').trim()
+    const clientData: ClienteFormData = {
+      nome: clean(data.nome), email: clean(data.email), telefone: clean(data.telefone),
+      cpfCnpj: clean(data.cpfCnpj), cep: clean(data.cep), endereco: clean(data.endereco),
+      cidade: clean(data.cidade), estado: clean(data.estado).toUpperCase(),
+      observacoes: clean(data.observacoes), rg: clean(data.rg), orgaoExpedidor: clean(data.orgaoExpedidor),
+      nacionalidade: clean(data.nacionalidade), estadoCivil: clean(data.estadoCivil), profissao: clean(data.profissao),
+      dataNascimento: clean(data.dataNascimento), razaoSocial: clean(data.razaoSocial), nomeFantasia: clean(data.nomeFantasia),
+      inscricaoEstadual: clean(data.inscricaoEstadual), inscricaoMunicipal: clean(data.inscricaoMunicipal),
+      representanteLegal: clean(data.representanteLegal), whatsapp: clean(data.whatsapp),
+    }
+    const options = { onSuccess: close, onError: (error: unknown) => {
+      showError(safeApiErrorMessage(error, 'Não foi possível salvar as informações do cliente.'))
+    } }
+    if (editing) update.mutate({ id: editing.id, data: clientData }, options)
+    else create.mutate(clientData, options)
   }
 
   const filtered = clientesList.filter((c) =>
@@ -45,14 +61,14 @@ export function ClientesPage() {
   )
 
   const stats = [
-    { label: 'Total', value: clientesList.length, gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <UserCheck size={18} /> },
-    { label: 'Com telefone', value: clientesList.filter((c) => c?.telefone).length, gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <Phone size={18} /> },
-    { label: 'Com CPF/CNPJ', value: clientesList.filter((c) => c?.cpfCnpj).length, gradient: 'linear-gradient(135deg,#f59e0b,#d97706)', icon: <UserCheck size={18} /> },
-    { label: 'Com endereço', value: clientesList.filter((c) => c?.endereco).length, gradient: 'linear-gradient(135deg,#3b82f6,#06b6d4)', icon: <UserCheck size={18} /> },
+    { label: 'Total de clientes', value: clientesList.length, icon: UserCheck, tone: 'text-indigo-600 dark:text-indigo-300' },
+    { label: 'Com telefone', value: clientesList.filter((c) => c?.telefone).length, icon: Phone, tone: 'text-teal-700 dark:text-teal-300' },
+    { label: 'Com CPF/CNPJ', value: clientesList.filter((c) => c?.cpfCnpj).length, icon: Fingerprint, tone: 'text-amber-700 dark:text-amber-300' },
+    { label: 'Com endereço', value: clientesList.filter((c) => c?.endereco).length, icon: MapPin, tone: 'text-blue-700 dark:text-blue-300' },
   ]
 
   return (
-    <div className="kea-process-page">
+    <div className="kea-process-page kea-clients-page">
       <TopBar title="" hideModuleBar />
       <div className="kea-process-content">
         <PageBanner
@@ -60,27 +76,35 @@ export function ClientesPage() {
           description="Gerencie sua carteira de clientes e mantenha os dados organizados."
           action={<Button icon={<Plus size={15} />} onClick={openCreate}>Novo Cliente</Button>}
         />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.08} />)}
-        </div>
+        <section aria-label="Indicadores de clientes" aria-busy={isLoading} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map(({ label, value, icon: Icon, tone }) => <Card key={label} className="min-h-[88px] p-3.5 sm:min-h-[96px] sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0"><CardTitle className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</CardTitle><p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-white sm:text-2xl">{isLoading || error ? '—' : value}</p></div>
+              <Icon size={19} className={`mr-1 shrink-0 ${tone}`} aria-hidden="true"/>
+            </div>
+          </Card>)}
+        </section>
 
-        <DataCard delay={0.2}>
-          <div className="flex items-center gap-3 p-4 border-b border-gray-200 dark:border-slate-700">
+        <Card className="overflow-hidden">
+          <CardHeader className="flex-row items-center gap-3 border-b border-slate-200 p-4 dark:border-slate-700">
             <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-              <input
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-teal-600 dark:text-teal-300" aria-hidden="true" />
+              <Input
+                type="search"
+                aria-label="Buscar clientes por nome ou email"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nome ou email..."
-                className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-slate-400 focus:outline-none focus:border-indigo-400 dark:focus:border-indigo-500 focus:ring-2 focus:ring-indigo-50 dark:focus:ring-indigo-950 transition-all"
+                placeholder="Buscar por nome ou e-mail..."
+                className="pl-10"
               />
             </div>
-          </div>
-          <table className="w-full text-sm">
+          </CardHeader>
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] text-sm">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
-                {['Cliente', 'Email', 'Telefone', 'CPF/CNPJ', ''].map((h) => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wide">{h}</th>
+                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50">
+                {['Cliente', 'E-mail', 'Telefone', 'CPF/CNPJ', ''].map((h) => (
+                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -96,34 +120,35 @@ export function ClientesPage() {
                     return (
                       <motion.tr
                         key={c.id}
-                        className="border-b border-gray-200 dark:border-slate-700 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition-colors group"
+                        className="group border-b border-slate-200 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60"
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.04 }}
                       >
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white shrink-0">
+                            <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-xs font-bold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200">
                               {initials}
                             </div>
                             <span className="font-semibold text-gray-800 dark:text-white">{c.nome}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-1.5 text-gray-500 dark:text-slate-400">
-                            <Mail size={13} className="text-gray-400 dark:text-slate-500" />{c.email}
+                          <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                            <Mail size={13} className="text-blue-600 dark:text-blue-300" />{c.email}
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
                           {c.telefone
-                            ? <div className="flex items-center gap-1.5 text-gray-500 dark:text-slate-400"><Phone size={13} className="text-gray-400 dark:text-slate-500" />{c.telefone}</div>
+                            ? <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><Phone size={13} className="text-teal-700 dark:text-teal-300" />{c.telefone}</div>
                             : <span className="text-gray-300 dark:text-slate-600">—</span>}
                         </td>
-                        <td className="px-4 py-3.5 text-gray-500 dark:text-slate-400 font-mono text-xs">{c.cpfCnpj ?? <span className="text-gray-300 dark:text-slate-600">—</span>}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">{c.cpfCnpj ?? <span className="text-slate-400">—</span>}</td>
                         <td className="px-4 py-3.5">
                           <div className="flex gap-1.5 justify-end">
-                            <button onClick={() => openEdit(c)} aria-label={`Editar ${c.nome}`} style={{ padding: 7, borderRadius: 8, background: '#eef2ff', color: '#4f46e5', border: 'none', cursor: 'pointer', display: 'flex' }} title="Editar"><Pencil size={14} /></button>
-                            <button onClick={() => setConfirmDelete(c)} aria-label={`Excluir ${c.nome}`} style={{ padding: 7, borderRadius: 8, background: '#fef2f2', color: '#ef4444', border: 'none', cursor: 'pointer', display: 'flex' }} title="Excluir"><Trash2 size={14} /></button>
+                            <button type="button" onClick={() => setViewing(c)} aria-label={`Ver detalhes de ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800" title="Ver detalhes"><Eye size={15} aria-hidden="true" /></button>
+                            <button type="button" onClick={() => openEdit(c)} aria-label={`Editar ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-blue-600 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/50" title="Editar"><Pencil size={15} /></button>
+                            <button type="button" onClick={() => setConfirmDelete(c)} aria-label={`Excluir ${c.nome}`} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-rose-600 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50" title="Excluir"><Trash2 size={15} /></button>
                           </div>
                         </td>
                       </motion.tr>
@@ -133,7 +158,8 @@ export function ClientesPage() {
               )}
             </tbody>
           </table>
-        </DataCard>
+          </div>
+        </Card>
       </div>
 
       {confirmDelete && (
@@ -151,30 +177,15 @@ export function ClientesPage() {
         </Modal>
       )}
 
-      {open && (
-        <Modal
-          title={editing ? 'Editar Cliente' : 'Novo Cliente'}
-          subtitle={editing ? `Editando: ${editing.nome}` : 'Cadastre um novo cliente'}
-          onClose={close}
-        >
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="Nome" {...register('nome')} placeholder="Nome completo" />
-              <Input label="Email" {...register('email')} type="email" placeholder="email@exemplo.com" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="Telefone" {...register('telefone')} placeholder="(11) 99999-9999" />
-              <Input label="CPF / CNPJ" {...register('cpfCnpj')} placeholder="000.000.000-00" />
-            </div>
-            <Input label="Endereço" {...register('endereco')} placeholder="Rua, número, cidade..." />
-            <Textarea label="Observações" {...register('observacoes')} rows={3} placeholder="Informações adicionais..." />
-            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
-              <Button variant="secondary" type="button" onClick={close}>Cancelar</Button>
-              <Button type="submit" loading={create.isPending || update.isPending}>Salvar</Button>
-            </div>
-          </form>
-        </Modal>
-      )}
+      {open && <ClienteFormModal
+        title={editing ? 'Editar Cliente' : 'Novo Cliente'}
+        subtitle={editing ? `Editando: ${editing.nome}` : 'Cadastre um novo cliente'}
+        initialData={editing ?? undefined}
+        onClose={close}
+        onSubmit={onSubmit}
+        loading={create.isPending || update.isPending}
+      />}
+      {viewing && <ClienteDetailsModal cliente={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

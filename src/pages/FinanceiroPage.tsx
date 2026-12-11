@@ -6,14 +6,15 @@ import { useHonorarios, useDashboardFinanceiro, useCreateHonorario, useUpdateHon
 import { useProcessos } from '../hooks/useProcessos'
 import { useClientes } from '../hooks/useClientes'
 import { AreaChart } from '../components/AreaChart'
-import { useTheme } from '../context/ThemeContext'
+import { useTheme } from '../context/useTheme'
 import { Modal } from '../components/Modal'
-import { DataCard, SkeletonRow, EmptyState, StatCard } from '../components/Cards'
+import { DataCard, SkeletonRow, EmptyState } from '../components/Cards'
+import { Card } from '@/components/ui/card'
 import { statusHonorarioBadge } from '../components/Badge'
 import { Button, Input, Select } from '../components/UI'
 import { TopBar } from '../components/TopBar'
 import { PageBanner } from '../components/PageBanner'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Honorario, StatusHonorario } from '../types'
 
 type FormData = {
@@ -28,10 +29,10 @@ export function FinanceiroPage() {
   const { user } = useAuth()
   const { isDark } = useTheme()
   const isCliente = user?.role === 'cliente'
-  const { data: honorarios, isLoading, error } = useHonorarios()
-  const { data: dashboard } = useDashboardFinanceiro()
-  const { data: processos } = useProcessos()
-  const { data: clientes } = useClientes()
+  const { data: honorarios, isLoading, error, refetch } = useHonorarios(!isCliente)
+  const { data: dashboard } = useDashboardFinanceiro(!isCliente)
+  const { data: processos } = useProcessos(!isCliente)
+  const { data: clientes } = useClientes(!isCliente)
   const create = useCreateHonorario()
   const update = useUpdateHonorario()
   const remove = useDeleteHonorario()
@@ -40,10 +41,6 @@ export function FinanceiroPage() {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const { register, handleSubmit, reset } = useForm<FormData>()
-
-  if (error) {
-    console.error('Erro ao carregar honorários:', error)
-  }
 
   const honorariosList = Array.isArray(honorarios) ? honorarios : []
 
@@ -64,7 +61,7 @@ export function FinanceiroPage() {
   const vencendo = honorariosList.filter((h) => {
     if (h?.status !== 'pendente') return false
     const dias = diasRestantes(h.dataVencimento)
-    return dias <= 7
+    return dias >= 0 && dias <= 7
   })
 
   // ── KPIs calculados ──────────────────────────────────────────────
@@ -82,9 +79,17 @@ export function FinanceiroPage() {
     const taxaInadimplencia = Math.round((vencidos.length / total) * 100)
 
     // Previsão: média mensal dos últimos pagamentos × 3 meses
-    const mediaReceitaMensal = dashboard?.totalPago
-      ? Math.round(dashboard.totalPago / 6)
-      : 0
+    const inicioPeriodo = new Date()
+    inicioPeriodo.setDate(1)
+    inicioPeriodo.setHours(0, 0, 0, 0)
+    inicioPeriodo.setMonth(inicioPeriodo.getMonth() - 5)
+    const totalRecebidoUltimosSeisMeses = pagos.reduce((sum, h) => {
+      if (!h.dataPagamento) return sum
+      const [year, month, day] = h.dataPagamento.slice(0, 10).split('-').map(Number)
+      const dataPagamento = new Date(year, month - 1, day)
+      return dataPagamento >= inicioPeriodo && dataPagamento <= new Date() ? sum + h.valorCentavos : sum
+    }, 0)
+    const mediaReceitaMensal = Math.round(totalRecebidoUltimosSeisMeses / 6)
     const previsao3m = mediaReceitaMensal * 3
     const previsao6m = mediaReceitaMensal * 6
 
@@ -117,20 +122,30 @@ export function FinanceiroPage() {
     }
   }, [honorariosList, dashboard, processos])
 
-  const chartData = [
-    { label: 'Jan', receita: 15000, despesa: 8000 },
-    { label: 'Fev', receita: 22000, despesa: 9500 },
-    { label: 'Mar', receita: 18500, despesa: 7200 },
-    { label: 'Abr', receita: 28000, despesa: 11000 },
-    { label: 'Mai', receita: 32000, despesa: 12500 },
-    { label: 'Jun', receita: 25000, despesa: 10000 },
-  ]
+  const chartData = useMemo(() => {
+    const now = new Date()
+    const months = Array.from({ length: 6 }, (_, index) => new Date(now.getFullYear(), now.getMonth() - 5 + index, 1))
+    return months.map((month) => {
+      const year = month.getFullYear()
+      const monthIndex = month.getMonth()
+      const valueInMonth = (dateValue?: string) => {
+        if (!dateValue) return false
+        const dateParts = dateValue.slice(0, 10).split('-').map(Number)
+        return dateParts[0] === year && dateParts[1] === monthIndex + 1
+      }
+      const recebido = honorariosList.filter((h) => h.status === 'pago' && valueInMonth(h.dataPagamento))
+        .reduce((sum, h) => sum + h.valorCentavos, 0) / 100
+      const aReceber = honorariosList.filter((h) => h.status === 'pendente' && valueInMonth(h.dataVencimento))
+        .reduce((sum, h) => sum + h.valorCentavos, 0) / 100
+      return { label: month.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), recebido, aReceber }
+    })
+  }, [honorariosList])
 
   const stats = dashboard ? [
-    { label: 'Total Geral', value: fmt(dashboard.totalGeral), gradient: 'linear-gradient(135deg,#6366f1,#8b5cf6)', icon: <TrendingUp size={18} /> },
-    { label: 'Pago', value: fmt(dashboard.totalPago), gradient: 'linear-gradient(135deg,#10b981,#059669)', icon: <DollarSign size={18} /> },
-    { label: 'Pendente', value: fmt(dashboard.totalPendente), gradient: 'linear-gradient(135deg,#f59e0b,#d97706)', icon: <DollarSign size={18} /> },
-    { label: 'Vencido', value: fmt(dashboard.totalVencido), gradient: 'linear-gradient(135deg,#ef4444,#dc2626)', icon: <DollarSign size={18} /> },
+    { label: 'Total Geral', detail: 'Honorários cadastrados', value: fmt(dashboard.totalGeral), icon: <TrendingUp size={17} className="text-blue-600 dark:text-blue-300" /> },
+    { label: 'Pago', detail: 'Valores recebidos', value: fmt(dashboard.totalPago), icon: <DollarSign size={17} className="text-emerald-600 dark:text-emerald-300" /> },
+    { label: 'Pendente', detail: 'Aguardando pagamento', value: fmt(dashboard.totalPendente), icon: <Clock size={17} className="text-amber-600 dark:text-amber-300" /> },
+    { label: 'Vencido', detail: 'Pagamentos em atraso', value: fmt(dashboard.totalVencido), icon: <AlertTriangle size={17} className="text-rose-600 dark:text-rose-300" /> },
   ] : []
 
   if (isCliente && stats.length > 0) {
@@ -140,6 +155,22 @@ export function FinanceiroPage() {
     stats[3].label = 'Atrasado'
   }
 
+  if (isCliente) {
+    return (
+      <div className="kea-process-page">
+        <TopBar title="" hideModuleBar />
+        <div className="kea-process-content">
+          <PageBanner
+            title="Gestão Financeira"
+            description="A consulta individual de honorários ainda não está disponível."
+          />
+          <section role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
+            O acesso depende de um vínculo seguro entre seu login e o cadastro de cliente. Entre em contato com o escritório para consultar seus honorários enquanto esse vínculo é configurado.
+          </section>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="kea-process-page">
       <TopBar title="" hideModuleBar />
@@ -149,9 +180,18 @@ export function FinanceiroPage() {
           description={isCliente ? "Acompanhe seus honorários e pagamentos." : "Analise receitas, despesas e faturamento do escritório."}
           action={!isCliente && <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Honorário</Button>}
         />
+        {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+          <span>Não foi possível carregar os honorários. Tente novamente.</span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void refetch()}>Tentar novamente</Button>
+        </div>}
         {stats.length > 0 && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {stats.map((s, i) => <StatCard key={s.label} {...s} delay={i * 0.07} />)}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo financeiro">
+            {stats.map((stat) => <Card key={stat.label} className="grid min-h-[118px] min-w-0 grid-cols-[1fr_auto] content-start gap-x-3 gap-y-1 rounded-xl p-4 shadow-sm transition hover:border-teal-500">
+              <span className="self-center text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
+              {stat.icon}
+              <strong className="col-span-2 truncate text-xl font-semibold tabular-nums text-slate-900 dark:text-white sm:text-2xl" title={stat.value}>{stat.value}</strong>
+              <span className="col-span-2 text-xs text-slate-500 dark:text-slate-400">{stat.detail}</span>
+            </Card>)}
           </div>
         )}
 
@@ -166,11 +206,11 @@ export function FinanceiroPage() {
             {/* Linha 1: KPIs operacionais */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Ticket Médio */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-indigo-950/40 p-4 shadow-sm">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ticket Médio</span>
-                  <div className="w-7 h-7 rounded-lg bg-[#087E96]/10 dark:bg-[#087E96]/20 flex items-center justify-center">
-                    <Target size={13} className="text-[#087E96] dark:text-[#20B987]" />
+                  <div className="flex items-center">
+                    <Target size={16} className="text-teal-600 dark:text-teal-300" />
                   </div>
                 </div>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">{fmt(kpis.ticketMedio)}</p>
@@ -178,11 +218,11 @@ export function FinanceiroPage() {
               </div>
 
               {/* Taxa de Adimplência */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-indigo-950/40 p-4 shadow-sm">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Adimplência</span>
-                  <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center">
-                    <Activity size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <div className="flex items-center">
+                    <Activity size={16} className="text-emerald-600 dark:text-emerald-300" />
                   </div>
                 </div>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">{kpis.taxaAdimplencia}%</p>
@@ -195,11 +235,11 @@ export function FinanceiroPage() {
               </div>
 
               {/* Inadimplência */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-indigo-950/40 p-4 shadow-sm">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Inadimplência</span>
-                  <div className="w-7 h-7 rounded-lg bg-[#DC3545]/10 dark:bg-[#DC3545]/20 flex items-center justify-center">
-                    <TrendingDown size={13} className="text-[#DC3545] dark:text-[#F8717D]" />
+                  <div className="flex items-center">
+                    <TrendingDown size={16} className="text-rose-600 dark:text-rose-300" />
                   </div>
                 </div>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">{kpis.taxaInadimplencia}%</p>
@@ -215,8 +255,8 @@ export function FinanceiroPage() {
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-indigo-950/40 p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Receita / Processo</span>
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-center">
-                    <BarChart2 size={13} className="text-indigo-600 dark:text-indigo-400" />
+                  <div className="flex items-center">
+                    <BarChart2 size={16} className="text-indigo-600 dark:text-indigo-300" />
                   </div>
                 </div>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">{fmt(kpis.receitaPorProcesso)}</p>
@@ -227,45 +267,45 @@ export function FinanceiroPage() {
             {/* Linha 2: Previsões */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               {/* Previsão 3 meses */}
-              <div className="bg-gradient-to-br from-indigo-600 to-violet-600 rounded-2xl p-5 shadow-lg shadow-indigo-200/40 dark:shadow-indigo-950/40 text-white">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <p className="text-xs font-semibold text-indigo-200 uppercase tracking-wide">Previsão 3 Meses</p>
-                    <p className="text-2xl font-bold mt-1">{fmt(kpis.previsao3m)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Previsão 3 meses</p>
+                    <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{fmt(kpis.previsao3m)}</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
-                    <TrendingUp size={18} className="text-white" />
+                  <div className="flex items-center">
+                    <TrendingUp size={20} className="text-blue-600 dark:text-blue-300" />
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-indigo-200">
-                  <Zap size={11} />
-                  <span>Baseado em {fmt(kpis.mediaReceitaMensal)}/mês</span>
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Zap size={13} />
+                  <span>Média mensal recebida nos últimos 6 meses: {fmt(kpis.mediaReceitaMensal)}</span>
                 </div>
               </div>
 
               {/* Previsão 6 meses */}
-              <div className="bg-gradient-to-br from-violet-600 to-purple-700 rounded-2xl p-5 shadow-lg shadow-violet-200/40 dark:shadow-violet-950/40 text-white">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <p className="text-xs font-semibold text-violet-200 uppercase tracking-wide">Previsão 6 Meses</p>
-                    <p className="text-2xl font-bold mt-1">{fmt(kpis.previsao6m)}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Previsão 6 meses</p>
+                    <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{fmt(kpis.previsao6m)}</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
-                    <BarChart2 size={18} className="text-white" />
+                  <div className="flex items-center">
+                    <BarChart2 size={20} className="text-emerald-600 dark:text-emerald-300" />
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-violet-200">
-                  <Activity size={11} />
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Activity size={13} />
                   <span>{kpis.processosTotal} processos na carteira</span>
                 </div>
               </div>
 
               {/* Próximo vencimento + pendentes */}
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-indigo-950/40 p-5 shadow-sm">
+              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Próximo Vencimento</p>
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center">
-                    <Clock size={13} className="text-amber-600 dark:text-amber-400" />
+                  <div className="flex items-center">
+                    <Clock size={17} className="text-amber-600 dark:text-amber-300" />
                   </div>
                 </div>
                 {kpis.proximoVencimento ? (
@@ -290,28 +330,28 @@ export function FinanceiroPage() {
 
         {/* Gráfico de Tendência */}
         <motion.div
-          className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-indigo-950/40 p-6 overflow-hidden"
+          className="overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15, duration: 0.35 }}
         >
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Tendência Financeira</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Últimos 6 meses</p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">Movimentação financeira</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Recebimentos e valores a receber nos últimos 6 meses</p>
             </div>
             <div className="flex items-center gap-4 text-xs">
               <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-slate-600 dark:text-slate-400">Receitas</span>
+                <div className="h-2 w-2 rounded-full bg-teal-600" />
+                <span className="text-slate-600 dark:text-slate-400">Recebido</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-rose-500" />
-                <span className="text-slate-600 dark:text-slate-400">Despesas</span>
+                <div className="h-2 w-2 rounded-full bg-amber-500" />
+                <span className="text-slate-600 dark:text-slate-400">A receber</span>
               </div>
             </div>
           </div>
-          <AreaChart data={chartData} height={280} isDark={isDark} />
+          {honorariosList.length > 0 ? <AreaChart data={chartData} height={280} isDark={isDark} /> : <p className="rounded-lg border border-dashed border-slate-300 px-4 py-12 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">Cadastre honorários para visualizar a movimentação dos últimos seis meses.</p>}
         </motion.div>
 
         {vencendo.length > 0 && (
@@ -321,11 +361,11 @@ export function FinanceiroPage() {
             animate={{ opacity: 1, y: 0 }}
           >
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-rose-100 dark:bg-rose-900/50 rounded-xl shrink-0">
-                <AlertTriangle size={16} className="text-rose-600 dark:text-rose-500" />
+              <div className="shrink-0 pt-0.5">
+                <AlertTriangle size={18} className="text-rose-600 dark:text-rose-300" />
               </div>
               <div className="flex-1">
-                <p className="text-sm font-semibold text-rose-800 dark:text-rose-300">{vencendo.length} honorário(s) {isCliente ? 'a vencer' : 'vencendo'} nos próximos 7 dias</p>
+                <p className="text-sm font-semibold text-rose-800 dark:text-rose-300">{vencendo.length} honorário(s) com vencimento nos próximos 7 dias</p>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {vencendo.map((h) => {
                     const dias = diasRestantes(h.dataVencimento)
@@ -343,6 +383,7 @@ export function FinanceiroPage() {
             </div>
           </motion.div>
         )}
+        {!isLoading && !error && vencendo.length === 0 && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-slate-900 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-slate-300">Nenhum honorário pendente vence nos próximos 7 dias.</p>}
 
         <DataCard delay={0.25}>
           <div className="flex items-center gap-3 p-4 border-b border-slate-100 dark:border-indigo-950/40">

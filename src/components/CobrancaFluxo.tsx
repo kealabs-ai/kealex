@@ -50,6 +50,9 @@ export function CobrancaFluxoComponent({
   const [showTimeline, setShowTimeline] = useState(false)
   const faseAtual = FASES_COBRANCA[cobranca.faseAtual] ?? FASES_COBRANCA[0]
   const isFinalizado = cobranca.status === 'pago' || cobranca.status === 'cancelado'
+  const cardAccent = cobranca.status === 'cancelado' ? '#94a3b8'
+    : cobranca.status === 'pago' ? '#22c55e'
+      : ['#94a3b8', '#60a5fa', '#fbbf24', '#f87171'][cobranca.faseAtual] ?? '#94a3b8'
 
   const handleToggleTimeline = () => {
     if (!showTimeline && !timeline) onLoadTimeline?.(cobranca.id)
@@ -58,12 +61,13 @@ export function CobrancaFluxoComponent({
 
   return (
     <motion.div
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden"
+      className="group rounded-xl border border-l-4 border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-900 overflow-hidden"
+      style={{ borderLeftColor: cardAccent }}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
     >
       {/* Header com cliente e processo */}
-      <div className="p-5 pb-4">
+      <div className="p-4">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">

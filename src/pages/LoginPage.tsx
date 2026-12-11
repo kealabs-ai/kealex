@@ -1,71 +1,97 @@
+import axios from 'axios'
 import { useForm } from 'react-hook-form'
-import { useCallback, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useMutation } from '@tanstack/react-query'
-import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { authApi } from '../api/auth'
-import { useAuth } from '../context/AuthContext'
-import { Mail, Lock, ArrowRight, Eye, EyeOff, CheckCircle2, Loader2 } from 'lucide-react'
+import { useAuth } from '../context/useAuth'
+import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useToast } from '../components/Toast'
-import { Modal } from '../components/Modal'
 import { TrialModal } from '../components/site/TrialModal'
 import logo from '../assets/logotipo_kealex.png'
 import background from '../assets/kealex_background_2560x1440.png'
+
+function loginErrorMessage(error: unknown): string {
+  if (!axios.isAxiosError(error)) return 'Não foi possível concluir o login. Tente novamente.'
+
+  const status = error.response?.status
+  const data = error.response?.data as { detail?: unknown; message?: unknown } | undefined
+  const reason = String(data?.detail ?? data?.message ?? '').toLowerCase()
+
+  if (status === 401) {
+    return 'E-mail ou senha não conferem. Confira os dados e tente novamente. Se esqueceu sua senha, fale com o suporte.'
+  }
+  if (status === 403) {
+    if (/trial.*expir|trial venc/.test(reason)) return 'Seu período de teste terminou. Escolha um plano para reativar o acesso ou fale com o suporte.'
+    if (/assinatura.*(pendente|vencida|expir)|regularize.*pagamento|conta inativa/.test(reason)) {
+      return 'O acesso da sua conta está pausado por uma pendência na assinatura. Regularize o pagamento ou fale com o suporte.'
+    }
+    if (/not authenticated|token tempor.rio|sess.o/.test(reason)) return 'Sua sessão não foi autorizada. Entre novamente para continuar.'
+    return 'Seu acesso está temporariamente bloqueado. Verifique a situação da assinatura ou fale com o suporte.'
+  }
+  if (!error.response) return 'Não foi possível conectar ao Kealex. Verifique sua internet e tente novamente.'
+  if (status && status >= 500) return 'O Kealex está temporariamente indisponível. Aguarde alguns instantes e tente novamente.'
+  return 'Não foi possível entrar com esses dados. Confira as informações ou fale com o suporte.'
+}
 
 const schema = z.object({
   email: z.string().min(1, 'Informe seu e-mail').email('E-mail inválido'),
   senha: z.string().min(1, 'Informe sua senha').min(6, 'Mínimo 6 caracteres'),
 })
 type FormData = z.infer<typeof schema>
+type LoginLocationState = { from?: { pathname?: string } } | null
 
 export function LoginPage() {
-  const { user, login } = useAuth()
+  const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as any)?.from?.pathname
-  const { register, handleSubmit, getValues, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
+  const paymentConfirmed = new URLSearchParams(location.search).get('pagamento') === 'confirmado'
+  const from = (location.state as LoginLocationState)?.from?.pathname
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
   const { error: toastError } = useToast()
   const [showPassword, setShowPassword] = useState(false)
   const [trialOpen, setTrialOpen] = useState(false)
-  const [resetModalOpen, setResetModalOpen] = useState(false)
-  const [resetEmail, setResetEmail] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [loginError, setLoginError] = useState<unknown>(null)
 
-  const resetPasswordMutation = useMutation({
-    mutationFn: (email: string) => authApi.requestPasswordReset(email),
-  })
+  useEffect(() => {
+    if (!user || location.pathname !== '/entrar') return
 
-  const openResetModal = () => {
-    setResetEmail(getValues('email'))
-    resetPasswordMutation.reset()
-    setResetModalOpen(true)
-  }
-  const closeResetModal = useCallback(() => setResetModalOpen(false), [])
+    const trialExpired = user.plano === 'trial' && !!user.trialExpiresAt
+      && Date.parse(user.trialExpiresAt) <= Date.now()
+    if ((user.plano === 'pending' || user.subscriptionStatus?.toLowerCase() === 'pending')
+      && (user.plano !== 'trial' || trialExpired)) {
+      navigate('/pagamento-pendente', { replace: true })
+      return
+    }
 
-  const mutation = useMutation({
-    mutationFn: ({ email, senha }: FormData) => authApi.login(email, senha),
-    onSuccess: (data) => {
+    const blockedPaidPlan = user.plano !== 'trial'
+      && (user.tenantAtivo === false || Boolean(user.subscriptionStatus && user.subscriptionStatus.toLowerCase() !== 'active'))
+    const safeFrom = from && from !== '/entrar' && from !== '/login' ? from : null
+    const destination = trialExpired || blockedPaidPlan
+      ? '/trial-expirado'
+      : safeFrom ?? (user.role === 'escritorio' ? '/equipe' : '/processos')
+    navigate(destination, { replace: true })
+  }, [user, location.pathname, from, navigate])
+
+  const handleLogin = handleSubmit(async (values) => {
+    setIsSubmitting(true)
+    setLoginError(null)
+    try {
+      const data = await authApi.login(values.email, values.senha)
+      if (!data.accessToken) throw new Error('A autenticação não retornou uma sessão válida.')
       login(data)
-      const trialExpired = data.plano === 'trial' && !!data.trialExpiresAt
-        && Date.parse(data.trialExpiresAt) <= Date.now()
-      if (
-        (data.plano === 'pending' || data.subscriptionStatus?.toLowerCase() === 'pending')
-        && (data.plano !== 'trial' || trialExpired)
-      ) {
-        return navigate('/pagamento-pendente', { replace: true })
-      }
-      const blockedPaidPlan = data.plano !== 'trial'
-        && (data.tenantAtivo === false || Boolean(data.subscriptionStatus && data.subscriptionStatus.toLowerCase() !== 'active'))
-      navigate(trialExpired || blockedPaidPlan ? '/trial-expirado' : (from ?? (data.role === 'escritorio' ? '/equipe' : '/processos')), { replace: true })
-    },
-    onError: (error: any) => {
-      const isTimeout = error.code === 'ECONNABORTED' || error.response?.status === 504
+    } catch (error: unknown) {
+      setLoginError(error)
+      const isTimeout = axios.isAxiosError(error)
+        && (error.code === 'ECONNABORTED' || error.response?.status === 504)
       if (isTimeout) toastError('Servidor não está respondendo. Verifique se o backend está rodando.')
-    },
+    } finally {
+      setIsSubmitting(false)
+    }
   })
-
-  if (user) return <Navigate to={user.role === 'escritorio' ? '/equipe' : '/processos'} replace />
 
   return (
     <main className="login-page" style={{ backgroundImage: `url("${background}")` }}>
@@ -83,9 +109,14 @@ export function LoginPage() {
         <header className="login-heading">
           <h1 id="login-title">Bem-vindo(a)</h1>
           <p>Acesse sua conta para continuar.</p>
+          {paymentConfirmed && (
+            <p role="status" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Pagamento confirmado. Entre com seu e-mail e senha para acessar sua conta.
+            </p>
+          )}
         </header>
 
-        <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="login-form" noValidate>
+        <form onSubmit={handleLogin} className="login-form" noValidate>
           <div className="login-field">
             <label htmlFor="email">E-mail</label>
             <div className="login-input-wrap">
@@ -129,22 +160,24 @@ export function LoginPage() {
           </div>
 
           <div className="login-recovery-row">
-            <button type="button" onClick={openResetModal}>Esqueceu sua senha?</button>
+            <a href="mailto:suporte@kealabs.com.br?subject=Recupera%C3%A7%C3%A3o%20de%20acesso">
+              Não consegue acessar? Fale com o suporte.
+            </a>
           </div>
 
-          {mutation.isError && (
+          {Boolean(loginError) && (
             <motion.p className="login-error" role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              E-mail ou senha inválidos. Confira seus dados e tente novamente.
+              {loginErrorMessage(loginError)}
             </motion.p>
           )}
 
           <motion.button
             type="submit"
-            disabled={mutation.isPending}
+            disabled={isSubmitting}
             whileTap={{ scale: 0.99 }}
             className="login-submit"
           >
-            {mutation.isPending ? (
+            {isSubmitting ? (
               <><span className="login-spinner" aria-hidden="true" />Entrando...</>
             ) : (
               <>Entrar <ArrowRight size={21} aria-hidden="true" /></>
@@ -158,54 +191,6 @@ export function LoginPage() {
         </footer>
       </motion.section>
       <TrialModal open={trialOpen} onClose={() => setTrialOpen(false)} />
-      {resetModalOpen && <Modal
-        title="Recuperar senha"
-        subtitle="Informe o e-mail associado à sua conta."
-        onClose={closeResetModal}
-        size="sm"
-      >
-        {resetPasswordMutation.isSuccess ? (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
-              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
-              <p className="m-0 text-sm">Se houver uma conta associada a esse e-mail, enviaremos instruções para redefinir sua senha.</p>
-            </div>
-            <button type="button" className="login-submit" onClick={closeResetModal}>Voltar ao login</button>
-          </div>
-        ) : (
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              resetPasswordMutation.mutate(resetEmail.trim())
-            }}
-          >
-            <label className="login-field">
-              <span>E-mail</span>
-              <span className="login-input-wrap">
-                <Mail size={18} aria-hidden="true" />
-                <input
-                  type="email"
-                  autoComplete="email"
-                  placeholder="seu@email.com"
-                  value={resetEmail}
-                  onChange={(event) => setResetEmail(event.target.value)}
-                  required
-                  disabled={resetPasswordMutation.isPending}
-                />
-              </span>
-            </label>
-            {resetPasswordMutation.isError && (
-              <p className="login-error" role="alert">Não foi possível solicitar a redefinição agora. Confira o e-mail e tente novamente.</p>
-            )}
-            <button type="submit" className="login-submit" disabled={resetPasswordMutation.isPending || !resetEmail.trim()}>
-              {resetPasswordMutation.isPending
-                ? <><Loader2 size={17} className="animate-spin" /> Enviando...</>
-                : <>Enviar instruções <ArrowRight size={18} /></>}
-            </button>
-          </form>
-        )}
-      </Modal>}
     </main>
   )
 }

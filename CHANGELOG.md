@@ -1,5 +1,16 @@
 # Notas de versão
 
+## V. 1.4.0 — 08/12/2026
+
+### Novidades e melhorias
+
+- Nova tela para acompanhar processos, com detalhes e filtros.
+- Inclusão de calculadoras e ferramentas para criação e consulta de contratos.
+- Kea Store para consulta e gestão de créditos e integrações.
+- APIs de intimações e audiências atualizadas para a versão 1.
+- Melhorias na autenticação e no gerenciamento de permissões.
+
+
 Este arquivo registra as alterações de cada versão do Kealex Frontend. As versões seguem o padrão SemVer (`MAJOR.MINOR.PATCH`).
 
 ## V. 1.3.0 — 29/10/2026

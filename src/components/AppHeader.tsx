@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Building2, ChevronDown, Coins, History, Loader2, LogOut, Menu, Moon, Search, Store, Sun, UserRound, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
+import { useAuth } from '../context/useAuth'
+import { useTheme } from '../context/useTheme'
 import { api } from '../api/client'
 import { escritoriosApi } from '../api/escritorios'
 import type { Escritorio } from '../api/escritorios'
@@ -12,6 +12,8 @@ import { ProfileAvatar } from './ProfileAvatar'
 import { Modal } from './Modal'
 import { useToast } from './Toast'
 import { keaCreditsApi, KEA_CREDITS_QUERY_KEY } from '../api/keaCredits'
+import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import { clearNotices } from '../utils/sessionNoticeStorage'
 
 const destinations = [
   { to: '/processos', label: 'Processos & Fases', keywords: 'processo casos' },
@@ -33,16 +35,17 @@ interface Props { onMenuClick: () => void }
 export function AppHeader({ onMenuClick }: Props) {
   const { user, updateUser, logout } = useAuth()
   const isEscritorioContext = user?.role === 'escritorio'
-  const { data: keaCreditsWallet, isLoading: keaCreditsLoading } = useQuery({
+  const { data: keaCreditsWallet, isLoading: keaCreditsLoading, isError: keaCreditsError } = useQuery({
     queryKey: KEA_CREDITS_QUERY_KEY,
-    queryFn: keaCreditsApi.wallet,
-    enabled: Boolean(user && user.role !== 'cliente'),
+    queryFn: () => keaCreditsApi.wallet(user?.accessToken),
+    enabled: Boolean(user?.accessToken && user.role !== 'cliente'),
     staleTime: 5_000,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => query.state.status === 'error' ? false : 30_000,
+    retry: false,
   })
   const { data: associatedOffice, isError: officeInfoError, isLoading: officeInfoLoading } = useQuery({
     queryKey: ['escritorio-associado', user?.escritorioId],
-    queryFn: () => escritoriosApi.get(user!.escritorioId!),
+    queryFn: () => escritoriosApi.get(user!.escritorioId!, user!.accessToken),
     enabled: user?.role === 'advogado' && Boolean(user.escritorioId),
     staleTime: 60_000,
   })
@@ -68,7 +71,7 @@ export function AppHeader({ onMenuClick }: Props) {
       setOfficeCode('')
       success('Associação ao escritório concluída com sucesso.')
     },
-    onError: (err: any) => error(err.response?.data?.detail ?? 'Não foi possível associar ao escritório. Confira o código e tente novamente.'),
+    onError: (err: unknown) => error(safeApiErrorMessage(err, 'Não foi possível associar ao escritório. Confira o código e tente novamente.')),
   })
   const inputRef = useRef<HTMLInputElement>(null)
   const visibleDestinations = useMemo(() => {
@@ -100,7 +103,7 @@ export function AppHeader({ onMenuClick }: Props) {
   }
 
   const handleLogout = () => {
-    Object.keys(sessionStorage).filter((key) => key.startsWith('subscription-expiration-notice:')).forEach((key) => sessionStorage.removeItem(key))
+    clearNotices('subscription-expiration-notice:')
     logout()
   }
 
@@ -138,13 +141,13 @@ export function AppHeader({ onMenuClick }: Props) {
       <div className="kea-header-spacer" />
       {user?.role !== 'cliente' && <Link
         to="/kea-store"
-        title="Consultar saldo de KeaCredits e recarregar"
-        aria-label={`${keaCreditsLoading ? 'Carregando saldo' : `${keaCreditsWallet?.saldoKeaCredits ?? 'Saldo indisponível'} KeaCredits`}; abrir Kea Store`}
+        title={keaCreditsError ? 'Não foi possível consultar os KeaCredits' : 'Consultar disponibilidade de KeaCredits e recarregar'}
+        aria-label={`${keaCreditsLoading ? 'Consultando KeaCredits' : keaCreditsError ? 'Status indisponível' : keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits > 0 ? 'Há créditos disponíveis' : 'Sem créditos' : 'Status indisponível'}; abrir Kea Store`}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#00C2A8]/30 bg-[#00C2A8]/5 px-2.5 py-1.5 text-xs font-semibold text-[#087E96] transition-colors hover:bg-[#00C2A8]/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#087E96]/20 dark:border-[#20B987]/40 dark:bg-[#20B987]/5 dark:text-[#20B987] dark:hover:bg-[#20B987]/10"
       >
         <Coins size={14} aria-hidden="true" />
         <span className="hidden md:inline">KeaCredits</span>
-        <span>{keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits.toLocaleString('pt-BR') : '—'}</span>
+        <span>{keaCreditsLoading ? '…' : keaCreditsError ? '—' : keaCreditsWallet ? keaCreditsWallet.saldoKeaCredits > 0 ? 'Sim' : 'Não' : '—'}</span>
       </Link>}
       {user?.role !== 'cliente' && <Link
         to="/kea-store"
@@ -155,7 +158,7 @@ export function AppHeader({ onMenuClick }: Props) {
         <Store size={17} aria-hidden="true" />
       </Link>}
       <div className="flex items-center gap-2 pr-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">V. 1.3.0</span>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">V. 1.4.0</span>
       </div>
       <button type="button" className="kea-header-icon" onClick={toggle} aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'} title={isDark ? 'Tema claro' : 'Tema escuro'}>
         {isDark ? <Sun size={19} /> : <Moon size={19} />}
@@ -178,28 +181,19 @@ export function AppHeader({ onMenuClick }: Props) {
       {releaseNotesOpen && (
         <Modal
           title="Notas da versão"
-          subtitle="Kealex — V. 1.3.0 · 29/10/2026"
+          subtitle="Kealex — V. 1.4.0 · 08/12/2026"
           onClose={() => setReleaseNotesOpen(false)}
           size="md"
         >
           <div className="space-y-4 text-sm text-slate-600 dark:text-slate-300">
-            <p className="font-semibold text-slate-900 dark:text-white">Novos recursos de IA e melhorias no chat.</p>
+            <p className="font-semibold text-slate-900 dark:text-white">Novos módulos e melhorias para acompanhar a rotina jurídica.</p>
             <ul className="list-disc space-y-2 pl-5">
-              <li>Usuários podem cadastrar e gerenciar chaves pessoais de IA, separadas por provedor e modelo; os segredos ficam criptografados no backend.</li>
-              <li>Agentes aceitam modelos de OpenAI, Anthropic, Google, Groq, Cerebras e DeepSeek, com validação de compatibilidade e atualização da lista pela chave informada.</li>
-              <li>O chat usa o modelo configurado no agente e apresenta uma mensagem específica quando o acesso ao Groq é bloqueado pelo Cloudflare.</li>
-              <li>Advogados podem se associar a um escritório com código; o backend valida a capacidade de vagas.</li>
-              <li>O menu do perfil mostra o escritório associado e abre seus dados de cadastro e contato.</li>
-              <li>Advogados associados mantêm o acesso às telas de advogado; a role Escritório também acessa os módulos de trabalho e equipe.</li>
-              <li>Escritórios podem compartilhar o código de associação pela área de equipe.</li>
-              <li>Áreas de processos, clientes, documentos, prazos e atividades.</li>
-              <li>Gestão financeira, cobranças, usuários, audiências e intimações.</li>
-              <li>Administração, perfil do usuário e recursos de inteligência artificial.</li>
-              <li>Timeline processual integrada à seção “Fase atual”, com avanço de fase conforme as permissões do usuário.</li>
-              <li>Páginas públicas de apresentação, assinatura, termos de uso e privacidade.</li>
-              <li>As consultas dos ramos da Justiça usam o banner padronizado, com título e descrição específicos.</li>
-              <li>No cadastro de processo, o número CNJ identifica o tribunal e busca dados públicos do processo no DataJud.</li>
-              <li>Quando localizado, o processo preenche os campos vazios de classe, vara, tribunal e descrição; campos já editados são preservados.</li>
+              <li>Acompanhe processos com uma tela dedicada, detalhes e filtros.</li>
+              <li>Use calculadoras e ferramentas para criar e consultar contratos.</li>
+              <li>Consulte e gerencie créditos e integrações pela Kea Store.</li>
+              <li>As APIs de intimações e audiências foram atualizadas para a versão 1.</li>
+              <li>Autenticação e permissões foram aprimoradas para proteger os fluxos da aplicação.</li>
+              <li>As notas anteriores de IA, associação a escritórios e consultas DataJud permanecem disponíveis no histórico do CHANGELOG.</li>
             </ul>
           </div>
         </Modal>

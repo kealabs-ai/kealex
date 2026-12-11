@@ -137,19 +137,19 @@
 .kea-process-hero-copy > p:last-child { max-width: 620px; margin: 0; color: #657b99; font-size: 14px; line-height: 1.55; }
 .kea-process-hero-action { position: relative; z-index: 2; flex: none; margin-left: auto; }
 .kea-process-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
-.kea-process-stat { position: relative; display: flex; min-width: 0; min-height: 126px; align-items: flex-start; gap: 14px; overflow: hidden; padding: 19px 17px 22px; border: 1px solid var(--kealex-border); border-radius: 14px; background: var(--kealex-surface); box-shadow: var(--kealex-shadow-card); transition: transform .2s, box-shadow .2s; }
+.kea-process-stat { position: relative; display: grid; min-width: 0; min-height: 118px; grid-template-columns: 1fr auto; align-content: start; gap: 5px 10px; overflow: hidden; padding: 16px; border: 1px solid var(--kealex-border); border-radius: 12px; background: var(--kealex-surface); box-shadow: var(--kealex-shadow-card); transition: transform .2s, box-shadow .2s; }
 .kea-process-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(6,30,60,.1); }
-.kea-process-stat-icon { display: grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border-radius: 50%; }
-.kea-process-stat-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.kea-process-stat-copy > span { color: var(--stat-ink); font-size: 13px; font-weight: 650; }
-.kea-process-stat-copy > strong { color: #0d2b50; font-size: 34px; font-weight: 750; line-height: 1.12; }
-.kea-process-stat-copy > small { color: var(--kealex-text-muted); font-size: 11px; }
-.kea-process-stat-accent { position: absolute; bottom: 13px; left: 17px; width: 48px; height: 5px; border-radius: 8px; background: var(--stat-color); }
+.kea-process-stat-icon { display: block; grid-column: 2; grid-row: 1; width: auto; height: auto; color: var(--stat-color); }
+.kea-process-stat-copy { display: contents; }
+.kea-process-stat-copy > span { grid-column: 1; grid-row: 1; align-self: center; color: var(--kealex-text-muted); font-size: 12px; font-weight: 500; }
+.kea-process-stat-copy > strong { grid-column: 1 / -1; grid-row: 2; color: var(--kealex-text); font-size: 24px; font-weight: 650; line-height: 1.2; }
+.kea-process-stat-copy > small { grid-column: 1 / -1; grid-row: 3; color: var(--kealex-text-muted); font-size: 12px; }
+.kea-process-stat-accent { display: none; }
 .kea-process-stat.is-blue { --stat-color: #1674f5; --stat-ink: #0751bd; --stat-bg: #e7f1ff; }
 .kea-process-stat.is-green { --stat-color: #10b981; --stat-ink: #047857; --stat-bg: #dcf8ee; }
 .kea-process-stat.is-orange { --stat-color: #ff941a; --stat-ink: #c35b00; --stat-bg: #fff0dc; }
 .kea-process-stat.is-red { --stat-color: #ef3340; --stat-ink: #c52232; --stat-bg: #ffe5e8; }
-.kea-process-stat-icon { background: var(--stat-bg); color: var(--stat-color); }
+.kea-process-stat-icon { background: transparent; color: var(--stat-color); }
 .kea-process-filter-card { overflow: hidden; border: 1px solid var(--kealex-border); border-radius: 14px !important; background: var(--kealex-surface) !important; box-shadow: var(--kealex-shadow-card) !important; }
 .kea-process-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 17px; border-bottom: 1px solid var(--kealex-border); }
 .kea-process-search { display: flex; flex: 1 1 300px; min-width: 190px; height: 44px; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid #d8e2ef; border-radius: 10px; color: #607896; }
@@ -167,16 +167,16 @@
 .kea-process-list-heading h2 { margin: 0; color: var(--kealex-text); font-size: 19px; font-weight: 700; }
 .kea-process-list-heading > span { padding: 5px 10px; border-radius: 20px; background: #e9f2ff; color: #1761c5; font-size: 11px; }
 .kea-process-list { display: grid; gap: 10px; padding: 0 14px 14px; }
-.kea-process-record { padding: 16px 15px; border: 1px solid var(--kealex-border); border-left: 3px solid #2482f6; border-radius: 12px; background: var(--kealex-surface); transition: box-shadow .2s, border-color .2s; }
+.kea-process-record { padding: 16px; border: 1px solid #e2e8f0; border-left: 4px solid #2482f6; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.06); transition: box-shadow .18s, border-color .18s; }
 .kea-process-record:nth-child(even) { border-left-color: #00c9af; }
-.kea-process-record:hover { box-shadow: 0 5px 18px rgba(6,30,60,.07); }
+.kea-process-record:hover { box-shadow: 0 4px 12px rgba(15,23,42,.08); }
 .kea-process-record-main { display: grid; grid-template-columns: minmax(240px, 1.1fr) minmax(200px, 1fr) auto; align-items: center; gap: 20px; }
 .kea-process-identification { display: flex; min-width: 0; align-items: center; gap: 13px; }
-.kea-process-folder { display: grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border-radius: 13px; background: #eaf2ff; color: #0865eb; }
+.kea-process-folder { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 9px; background: transparent; color: #0865eb; }
 .kea-process-identification-copy { min-width: 0; }
 .kea-process-number-row { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
 .kea-process-number { overflow: hidden; color: #68809f; font-family: ui-monospace, monospace; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.kea-process-title { margin: 0 0 5px; color: var(--kealex-text); font-size: 16px; font-weight: 650; }
+.kea-process-title { margin: 0 0 5px; color: var(--kealex-text); font-size: 14px; font-weight: 600; }
 .kea-process-metadata { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; color: var(--kealex-text-muted); font-size: 11px; }
 .kea-process-metadata i { color: #9cacbf; font-style: normal; }
 .kea-process-phase-summary { min-width: 0; padding-left: 17px; border-left: 1px solid var(--kealex-border); }
@@ -197,17 +197,11 @@
 .dark .kea-process-hero { border-color: var(--kealex-border); background-color: #102238; }
 .dark .kea-process-hero::before { background: linear-gradient(90deg, rgba(10,29,49,.98) 0%, rgba(10,29,49,.9) 40%, rgba(10,29,49,.55) 60%, rgba(10,29,49,.05) 82%); }
 .dark .kea-process-hero h1, .dark .kea-process-stat-copy > strong { color: #e8f0fa; }
-.dark .kea-process-stat, .dark .kea-process-record { background: var(--kealex-surface); }
-.dark .kea-process-folder { background: rgba(7,93,232,.16); }
-.kea-deadline-stats .kea-stat-card { min-height: 118px; padding: 16px 18px 20px !important; }
-.kea-deadline-stats .kea-stat-card:nth-child(1) { --deadline-color: #075de8; --deadline-tint: #e9f2ff; }
-.kea-deadline-stats .kea-stat-card:nth-child(2) { --deadline-color: #d97706; --deadline-tint: #fff3df; }
-.kea-deadline-stats .kea-stat-card:nth-child(3) { --deadline-color: #059669; --deadline-tint: #e3f8f0; }
-.kea-deadline-stats .kea-stat-card:nth-child(4) { --deadline-color: #dc3545; --deadline-tint: #ffeaec; }
-.kea-deadline-stats .kea-stat-icon { background: var(--deadline-tint) !important; color: var(--deadline-color) !important; }
-.kea-deadline-stats .kea-stat-card::after { height: 4px; background: var(--deadline-color); }
+.dark .kea-process-stat { background: var(--kealex-surface); }
+.dark .kea-process-record { border-color: #334155; background: #0f172a; }
+.dark .kea-process-folder { background: transparent; }
 .kea-deadline-alert { display: flex; align-items: flex-start; gap: 13px; padding: 16px 18px; border: 1px solid #f1d39b; border-radius: 14px; background: linear-gradient(105deg, #fff9ec, #fffdf8); box-shadow: 0 3px 12px rgba(122,82,17,.05); }
-.kea-deadline-alert-icon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border: 1px solid #f5d79f; border-radius: 12px; background: #fff0d1; color: #bf6b00; }
+.kea-deadline-alert-icon { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; border: 0; border-radius: 0; background: transparent; color: #bf6b00; }
 .kea-deadline-alert-title { margin: 0; color: #7b4808; font-size: 13px; font-weight: 700; }
 .kea-deadline-alert-item { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid #f0d8ac; border-radius: 8px; background: rgba(255,255,255,.82); color: #80510f; font-size: 11px; }
 .kea-deadline-calendar > div:first-child { overflow: hidden; border-color: var(--kealex-border); border-radius: 14px; background: var(--kealex-surface); box-shadow: var(--kealex-shadow-card); }
@@ -244,7 +238,7 @@
 .dark .kea-deadline-calendar h3 { color: #e8f0fa; }
 .dark .kea-deadline-calendar button:hover { background-color: #122e4e; }
 .dark .kea-deadline-alert { border-color: #73551f; background: linear-gradient(105deg, #2b2418, #211d17); }
-.dark .kea-deadline-alert-icon { border-color: #73551f; background: #3b2b12; color: #ffb547; }
+.dark .kea-deadline-alert-icon { border-color: transparent; background: transparent; color: #ffb547; }
 .dark .kea-deadline-alert-title { color: #ffe0a3; }
 .dark .kea-deadline-alert-item { border-color: #73551f; background: #302719; color: #f3d49c; }
 .dark .kea-deadline-row { background: #111827; }
@@ -299,13 +293,12 @@
   .kea-document-analysis-history { height: 138px; flex: 0 0 138px; border-right: 0; border-bottom: 1px solid var(--kealex-border); }
   .kea-process-hero-copy > p:last-child { font-size: 12px; }
   .kea-process-stats { gap: 9px; }
-  .kea-process-stat { min-height: 112px; gap: 9px; padding: 13px 11px 20px; }
-  .kea-process-stat-icon { flex-basis: 37px; width: 37px; height: 37px; }
+.kea-process-stat { min-height: 112px; gap: 9px; padding: 13px 11px; }
+.kea-process-stat-icon { width: auto; height: auto; }
   .kea-process-stat-icon svg { width: 17px; height: 17px; }
   .kea-process-stat-copy > span { font-size: 11px; }
-  .kea-process-stat-copy > strong { font-size: 27px; }
-  .kea-process-stat-copy > small { font-size: 9px; }
-  .kea-process-stat-accent { left: 12px; bottom: 10px; width: 38px; }
+.kea-process-stat-copy > strong { font-size: 24px; }
+.kea-process-stat-copy > small { font-size: 11px; }
   .kea-process-record-main { grid-template-columns: minmax(0, 1fr); gap: 13px; }
   .kea-process-phase-summary { padding: 10px 0 0; border-top: 1px solid var(--kealex-border); border-left: 0; }
   .kea-process-actions { grid-column: auto; justify-content: flex-start; border-top: 1px solid var(--kealex-border); padding-top: 8px; }
@@ -1041,6 +1034,12 @@ input.kea-ui-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]
 }
 .kea-global-search-wrap input:focus,
 .kea-process-search input:focus { border: 0 !important; box-shadow: none !important; }
+.kea-process-search { position: relative; height: auto; padding: 0; border: 0; color: #0f766e; }
+.kea-process-search .kea-process-search-icon { position: absolute; z-index: 1; left: 12px; top: 50%; transform: translateY(-50%); color: #0f766e; pointer-events: none; }
+.kea-process-page .kea-process-search input[data-slot="input"] { min-height: 40px; height: 40px; border: 1px solid #cbd5e1 !important; border-radius: 8px; background: #fff !important; padding-left: 40px; box-shadow: none !important; }
+.kea-process-page .kea-process-search input[data-slot="input"]:focus { border-color: var(--kealex-teal) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--kealex-teal) 16%, transparent) !important; }
+.kea-process-page .kea-process-search input[data-slot="input"]:focus-visible { outline: 1px solid var(--kealex-teal); outline-offset: 1px; }
+.dark .kea-process-page .kea-process-search input[data-slot="input"] { border-color: #475569 !important; background: #102238 !important; color: #e8f0fa; }
 .kea-app-shell button[class*="from-indigo-"],
 .kea-app-shell button[class*="from-violet-"],
 .kea-app-shell button[class*="from-purple-"] {
@@ -1086,3 +1085,91 @@ input.kea-ui-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]
 .dark .kea-activity-priority.is-baixa { background: #15372a; color: #67d59a; }
 .dark .kea-activity-priority.is-media { background: #382b18; color: #f1bf66; }
 .dark .kea-activity-priority.is-alta { background: #3b2027; color: #ff929d; }
+
+/* Calculadoras: keep light-theme controls and feedback on the Kealex palette. */
+:root:not(.dark) .kea-calculators-page {
+  color: var(--text-primary);
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea) {
+  border: 1px solid var(--border-main) !important;
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  color-scheme: light;
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea):hover:not(:disabled) {
+  border-color: #9aabbc !important;
+}
+:root:not(.dark) .kea-calculators-page :is(input:not([type="checkbox"]), select, textarea):focus {
+  border-color: var(--focus-ring) !important;
+  box-shadow: 0 0 0 3px rgba(8, 126, 150, .15) !important;
+}
+:root:not(.dark) .kea-calculators-page :is(input, select, textarea):disabled {
+  background-color: #eef2f7 !important;
+  color: #64748b !important;
+  cursor: not-allowed;
+}
+:root:not(.dark) .kea-calculators-page input[type="checkbox"] {
+  accent-color: var(--accent-active);
+}
+:root:not(.dark) .kea-calculators-page option {
+  background-color: #fff;
+  color: #1e293b;
+}
+:root:not(.dark) .kea-calculators-page button[class*="from-indigo-"],
+:root:not(.dark) .kea-calculators-page .bg-blue-600 {
+  border-color: #087e96 !important;
+  background: #087e96 !important;
+  background-image: none !important;
+  color: #fff !important;
+}
+:root:not(.dark) .kea-calculators-page button[class*="from-indigo-"]:hover:not(:disabled),
+:root:not(.dark) .kea-calculators-page .hover\:bg-blue-700:hover:not(:disabled) {
+  border-color: #06677c !important;
+  background: #06677c !important;
+}
+:root:not(.dark) .kea-calculators-page button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+:root:not(.dark) .kea-calculators-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring) !important;
+  outline-offset: 2px;
+}
+:root:not(.dark) .kea-calculators-page .bg-blue-50 {
+  background-color: #eaf5f7 !important;
+}
+:root:not(.dark) .kea-calculators-page :is(.text-blue-600, .text-blue-700) {
+  color: #06677c !important;
+}
+:root:not(.dark) .kea-calculators-page .hover\:bg-slate-50:hover:not(:disabled) {
+  background-color: rgba(8, 126, 150, .08) !important;
+}
+:root:not(.dark) .kea-calculators-page .border-blue-200 {
+  border-color: #9acbd3 !important;
+}
+:root:not(.dark) .kea-calculators-page .border-slate-200 {
+  border-color: #cbd5e1 !important;
+}
+:root:not(.dark) .kea-calculators-page button:not(:disabled) {
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.kea-calculators-page .kea-calculation-saved {
+  border-color: #86efac;
+  background-color: #dcfce7;
+  color: #14532d;
+}
+.kea-calculators-page .kea-calculation-assumptions {
+  border-color: #d97706;
+  background-color: #fef3c7;
+  color: #713f12;
+}
+.dark .kea-calculators-page .kea-calculation-saved {
+  border-color: #166534;
+  background-color: rgba(20, 83, 45, .32);
+  color: #bbf7d0;
+}
+.dark .kea-calculators-page .kea-calculation-assumptions {
+  border-color: #a16207;
+  background-color: rgba(120, 53, 15, .28);
+  color: #fde68a;
+}
