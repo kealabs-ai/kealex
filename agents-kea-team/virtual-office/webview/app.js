@@ -24,6 +24,7 @@
   let codexResponseStatus = 'idle'
   let fullscreen = false
   let executionBusy = false
+  let activeTaskId = null
   let queueCount = 0
   let selectedCli = 'codex'
   let selectedModel = ''
@@ -48,25 +49,9 @@
     { id: 'IN_TEST', label: 'In Test' },
     { id: 'DONE', label: 'Done' },
   ]
-  const motionStatuses = new Set(['ANALYZING', 'PLANNING', 'WORKING', 'IMPLEMENTING', 'COLLABORATING', 'REVIEWING', 'VALIDATING', 'TESTING', 'WAITING_CORRECTION'])
-  const phaseMotionAgents = {
-    DISCOVERY: ['kea-business'],
-    BUSINESS: ['kea-business'],
-    PLANNING: ['kea-orchestrator'],
-    ARCHITECTURE: ['kea-architect'],
-    DEVELOPMENT: ['kea-frontend', 'kea-backend'],
-    IMPLEMENTATION: ['kea-frontend', 'kea-backend'],
-    TESTING: ['kea-qa'],
-    VALIDATION: ['kea-qa'],
-    REVIEW: ['kea-qa'],
-    CONSOLIDATION: ['kea-orchestrator'],
-  }
+  const motionStatuses = new Set(window.KeaMotion.MOTION_STATUSES)
   function taskColumn(task) {
-    if (task.status === 'COMPLETED') return 'DONE'
-    if (task.status === 'IN_TEST') return 'IN_TEST'
-    if (task.status === 'WORKING') return 'IN_PROGRESS'
-    if (task.status === 'BLOCKED') return 'TODO'
-    return task.kanbanColumn === 'TODO' || task.agentId || task.priority ? 'TODO' : 'BACKLOG'
+    return window.KeaBoard.taskColumnFor(task, activeTaskId)
   }
 
   const allowedFileExtensions = new Set(['pdf', 'doc', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'])
@@ -180,18 +165,14 @@
 
   function renderOffice() {
     const positions = ['pos-command', 'pos-architect', 'pos-business', 'pos-frontend', 'pos-backend', 'pos-qa']
-    const specialistActive = state.agents.some((agent) => agent.id !== 'kea-orchestrator' && motionStatuses.has(agent.status))
-    const phaseActors = new Set(executionBusy && !specialistActive ? (phaseMotionAgents[String(state.phase || '').toUpperCase()] || []) : [])
     const people = state.agents.map((agent, index) => {
       const current = selectedAgent === agent.id ? 'focused' : ''
       const active = motionStatuses.has(agent.status)
-      const stageMotion = phaseActors.has(agent.id) && !active
-      const moving = active || stageMotion
-      return `<button class="station ${positions[index]} ${current} state-${escapeHtml(agent.status.toLowerCase())} ${active ? 'is-active' : ''} ${stageMotion ? 'is-stage-motion is-active' : ''}" data-agent="${agent.id}" title="${escapeHtml(agent.name)} · ${escapeHtml(stateLabels[agent.status] || agent.status)}">
+      return `<button class="station ${positions[index]} ${current} state-${escapeHtml(agent.status.toLowerCase())} ${active ? 'is-active' : ''}" data-agent="${agent.id}" title="${escapeHtml(agent.name)} · ${escapeHtml(stateLabels[agent.status] || agent.status)}">
         <div class="station-head"><span class="station-led ${escapeHtml(agent.status.toLowerCase())}"></span><span class="station-label">${escapeHtml(agent.station)}</span><span class="station-state">${escapeHtml(stateLabels[agent.status] || agent.status)}</span></div>
         <div class="desk-scene">
           <div class="monitor"><div class="monitor-glow"></div><div class="screen-lines"><i></i><i></i><i></i></div></div>
-          <div class="person ${moving ? 'is-active' : ''}">${character(agent, index)}</div>
+          <div class="person ${active ? 'is-active' : ''}">${character(agent, index)}</div>
           <div class="desk"></div><div class="chair"></div>
           <span class="spark spark-one"></span><span class="spark spark-two"></span><span class="spark spark-three"></span>
         </div>
@@ -448,6 +429,7 @@
       selectedModel = cliModels(selectedCli).some((model) => model.id === event.data.selectedModel) ? event.data.selectedModel : ''
       fullscreen = event.data.fullscreen === true
       executionBusy = event.data.executionBusy === true
+      activeTaskId = typeof event.data.activeTaskId === 'string' ? event.data.activeTaskId : null
       queueCount = Number(event.data.queueCount) || 0
       render()
     }

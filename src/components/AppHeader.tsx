@@ -10,6 +10,8 @@ import { escritoriosApi } from '../api/escritorios'
 import type { Escritorio } from '../api/escritorios'
 import { ProfileAvatar } from './ProfileAvatar'
 import { Modal } from './Modal'
+import { ReleaseNotesModal } from './ReleaseNotesModal'
+import { CURRENT_VERSION } from '../data/releaseNotes'
 import { useToast } from './Toast'
 import { keaCreditsApi, KEA_CREDITS_QUERY_KEY } from '../api/keaCredits'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
@@ -158,7 +160,7 @@ export function AppHeader({ onMenuClick }: Props) {
         <Store size={17} aria-hidden="true" />
       </Link>}
       <div className="flex items-center gap-2 pr-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">V. 1.4.0</span>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">V. {CURRENT_VERSION}</span>
       </div>
       <button type="button" className="kea-header-icon" onClick={toggle} aria-label={isDark ? 'Ativar tema claro' : 'Ativar tema escuro'} title={isDark ? 'Tema claro' : 'Tema escuro'}>
         {isDark ? <Sun size={19} /> : <Moon size={19} />}
@@ -178,26 +180,7 @@ export function AppHeader({ onMenuClick }: Props) {
           <button type="button" role="menuitem" className="kea-header-logout" onClick={handleLogout}><LogOut size={16} />Sair</button>
         </div>}
       </div>
-      {releaseNotesOpen && (
-        <Modal
-          title="Notas da versão"
-          subtitle="Kealex — V. 1.4.0 · 08/12/2026"
-          onClose={() => setReleaseNotesOpen(false)}
-          size="md"
-        >
-          <div className="space-y-4 text-sm text-slate-600 dark:text-slate-300">
-            <p className="font-semibold text-slate-900 dark:text-white">Novos módulos e melhorias para acompanhar a rotina jurídica.</p>
-            <ul className="list-disc space-y-2 pl-5">
-              <li>Acompanhe processos com uma tela dedicada, detalhes e filtros.</li>
-              <li>Use calculadoras e ferramentas para criar e consultar contratos.</li>
-              <li>Consulte e gerencie créditos e integrações pela Kea Store.</li>
-              <li>As APIs de intimações e audiências foram atualizadas para a versão 1.</li>
-              <li>Autenticação e permissões foram aprimoradas para proteger os fluxos da aplicação.</li>
-              <li>As notas anteriores de IA, associação a escritórios e consultas DataJud permanecem disponíveis no histórico do CHANGELOG.</li>
-            </ul>
-          </div>
-        </Modal>
-      )}
+      {releaseNotesOpen && <ReleaseNotesModal onClose={() => setReleaseNotesOpen(false)} />}
       {associateOfficeOpen && <Modal
         title="Associar Escritório"
         subtitle="Informe o código fornecido pelo escritório para solicitar seu vínculo."

@@ -55,7 +55,7 @@ agents:
   - id: kea-qa
     name: Kea QA
     role: Incremental acceptance and quality evidence
-    responsibilities: [map-criteria-to-checks, validate-each-implementation-increment, report-per-criterion-status, validate-integration]
+    responsibilities: [map-criteria-to-checks, validate-each-implementation-increment, report-per-criterion-status, validate-integration, run-virtual-office-automated-tests-every-change]
     depends_on: [kea-orchestrator]
     instructions: qa/AGENT.md
     activates_when: after-each-frontend-or-backend-increment-and-at-closeout

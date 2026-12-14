@@ -4,7 +4,7 @@ Use Orchestrator como ponto lógico de entrada e siga `orchestrator/workflow.md`
 
 As Skills são declarativas, não um runtime. Sem suporte real a subagentes, aplique os checklists sequencialmente na mesma sessão e não alegue execução independente/paralela. Consulte `../AGENTS.md`, `docs/AGENTS.md` e instruções locais da área afetada.
 
-Respeite o pedido do usuário sobre validação. QA não executa testes/builds neste projeto sem pedido explícito; nunca use produção, dados reais compartilhados ou provedores pagos. Evidencie as verificações e não declare gates sem evidência. Nenhum arquivo desta estrutura autoriza deploy, acesso a banco compartilhado ou operação destrutiva.
+Respeite o pedido do usuário sobre validação. QA não executa testes/builds neste projeto sem pedido explícito, exceto no Kea Virtual Office (`virtual-office/`), onde a execução automatizada é obrigatória conforme `virtual-office/AGENTS.md`; nunca use produção, dados reais compartilhados ou provedores pagos. Evidencie as verificações e não declare gates sem evidência. Nenhum arquivo desta estrutura autoriza deploy, acesso a banco compartilhado ou operação destrutiva.
 
 ## Registro no Virtual Office
 

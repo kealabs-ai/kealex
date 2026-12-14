@@ -9,6 +9,8 @@ const CLI_ADAPTERS = Object.freeze({
     ],
     command: 'codex',
     args: (root, model) => ['exec', '--json', ...(model ? ['--model', model] : []), '-C', root, '-'],
+    // Used only after the user approves write access for one activity; the default sandbox is kept otherwise.
+    elevatedArgs: (root, model) => ['exec', '--json', '--sandbox', 'workspace-write', ...(model ? ['--model', model] : []), '-C', root, '-'],
     promptViaStdin: true,
   },
   claude: {
@@ -20,8 +22,13 @@ const CLI_ADAPTERS = Object.freeze({
       { id: 'haiku', label: 'Claude Haiku' },
     ],
     command: 'claude',
-    beforePrompt: (model) => ['-p', ...(model ? ['--model', model] : [])],
-    afterPrompt: [],
+    // `claude -p` without a prompt argument reads the prompt from stdin. The JSON result reports denied permissions,
+    // and `--permission-prompts none` makes Claude deny them instead of waiting for an answer that cannot be given.
+    args: (root, model) => ['-p', '--output-format', 'json', '--permission-prompts', 'none', ...(model ? ['--model', model] : [])],
+    // Resumes the session where a permission was denied, allowing only the tools the user approved.
+    resumeArgs: (model, { sessionId, tools }) => ['-p', '--output-format', 'json', '--permission-prompts', 'none', ...(model ? ['--model', model] : []), '--resume', sessionId, '--allowedTools', ...tools],
+    promptViaStdin: true,
+    windowsShim: true,
   },
   copilot: {
     label: 'GitHub Copilot',

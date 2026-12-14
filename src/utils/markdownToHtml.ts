@@ -67,7 +67,10 @@ export function markdownToHtml(content: string): string {
 
     if (line.trim() === '') { i++; continue }
 
-    const paragraphLines: string[] = []
+    // A linha atual sempre entra no paragrafo: linhas como "**Art. 319**" nao casam com nenhum bloco
+    // e, sem consumir a linha, o laco nunca avanca e a aba trava.
+    const paragraphLines: string[] = [parseInline(line)]
+    i++
     while (i < lines.length && lines[i].trim() !== '' && !/^[#\-*`]/.test(lines[i]) && !/^\d+\. /.test(lines[i]) && !/^---+$/.test(lines[i].trim())) {
       paragraphLines.push(parseInline(lines[i]))
       i++

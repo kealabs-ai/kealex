@@ -658,7 +658,6 @@ export function ProcessosPage() {
           title={editing ? 'Editar Processo' : 'Novo Processo'}
           subtitle={editing ? `Editando: ${editing.numero}` : 'Preencha os dados do novo processo'}
           onClose={close}
-          closeOnBackdrop={Boolean(editing)}
           size="lg"
           footer={
             <div className="flex flex-wrap items-center justify-between gap-2">

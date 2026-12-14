@@ -2,7 +2,7 @@
   "name": "kea-virtual-office",
   "displayName": "KEA TEAM - LAB CANASTRA",
   "description": "Local visual activity monitor for the Kea Agents Team.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "publisher": "kealabs",
   "license": "UNLICENSED",
   "private": true,
