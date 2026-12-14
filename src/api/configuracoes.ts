@@ -145,8 +145,10 @@ export interface IaProvidersConfig {
   providers: Partial<Record<IaProvider, IaProviderConfig>>
 }
 
+export type UserIaKeyKind = 'provedor' | 'modelo'
 export interface UserIaApiKey {
   id: string
+  tipo: UserIaKeyKind
   provider: IaProvider
   model: string
   api_key_masked: string
@@ -180,7 +182,7 @@ export const configuracoesApi = {
   getIa: () => api.get<CfgIa>('/k1/lex/configuracoes/ia').then((r) => r.data).catch(() => null),
   getIaProviders: () => api.get<IaProvidersConfig>('/k1/lex/configuracoes/ia/provedores').then((r) => r.data),
   getMyIaKeys: () => api.get<UserIaApiKey[]>('/k1/lex/configuracoes/ia/minhas-chaves').then((r) => r.data),
-  createMyIaKey: (data: { provider: IaProvider; model: string; api_key: string; is_active: boolean }) => api.post<UserIaApiKey>('/k1/lex/configuracoes/ia/minhas-chaves', data).then((r) => r.data),
+  createMyIaKey: (data: { tipo: UserIaKeyKind; provider: IaProvider; model?: string; api_key: string; is_active: boolean }) => api.post<UserIaApiKey>('/k1/lex/configuracoes/ia/minhas-chaves', data).then((r) => r.data),
   updateMyIaKey: (id: string, data: Partial<{ provider: IaProvider; model: string; api_key: string; is_active: boolean }>) => api.put<UserIaApiKey>(`/k1/lex/configuracoes/ia/minhas-chaves/${id}`, data).then((r) => r.data),
   deleteMyIaKey: (id: string) => api.delete(`/k1/lex/configuracoes/ia/minhas-chaves/${id}`).then((r) => r.data),
   saveIaProvider: (provider: IaProvider, data: Partial<IaProviderConfig>) => api.post<IaProviderConfig>(`/k1/lex/configuracoes/ia/provedores/${provider}`, data).then((r) => r.data),
@@ -188,12 +190,16 @@ export const configuracoesApi = {
   getIaAtiva: () => api.get<CfgIa>('/k1/lex/configuracoes/ia/ativa').then((r) => r.data).catch(() => null),
   getModelosDisponiveis: () => api.get<ModelosDisponiveis>('/k1/lex/configuracoes/ia/modelos').then((r) => r.data).catch(() => ({
     cerebras: ['llama-3.3-70b', 'llama-3.1-70b', 'llama-3.1-8b'],
-    groq: ['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'llama-3.1-8b-instant'],
+    groq: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
     openai: ['gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano'],
-    google: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'],
+    google: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
     claude: ['claude-opus-5', 'claude-sonnet-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-sonnet-4-6', 'claude-haiku-4-5-20251001'],
     deepseek: ['deepseek-chat', 'deepseek-reasoner'],
   })),
+  // Lista os modelos Gemini consultando o backend (a chave do Google nunca sai do servidor).
+  getGoogleModelos: () => api.get<{ provider: 'google'; models: string[] }>('/k1/lex/configuracoes/ia/provedores/google/modelos').then((r) => r.data),
+  // Testa a chave digitada (sem salvar); sem chave usa a salva no servidor.
+  testGoogleModelos: (apiKey: string) => api.post<{ provider: 'google'; models: string[] }>('/k1/lex/configuracoes/ia/provedores/google/modelos', { api_key: apiKey.trim() || null }).then((r) => r.data),
   saveIa: (data: Partial<CfgIa>) => api.post<CfgIa>('/k1/lex/configuracoes/ia', data).then((r) => r.data),
 
   // Usuários

@@ -21,7 +21,6 @@ import { CobrancaPage } from './pages/CobrancaPage'
 import { UsuariosPage } from './pages/UsuariosPage'
 import { ClientesPage } from './pages/ClientesPage'
 import { IAPage } from './pages/IAPage'
-import { MinhaIAPage } from './pages/MinhaIAPage'
 import { MeusAgentsPage } from './pages/MeusAgentsPage'
 import { AnaliseDocumentosPage } from './pages/AnaliseDocumentosPage'
 import { AdminPage } from './pages/AdminPage'
@@ -90,7 +89,7 @@ export default function App() {
                   <Route path="/gestao/creditos" element={<GestaoCreditosPage />} />
                   <Route path="/acompanhar-processo" element={<AcompanharProcessoPage />} />
                   <Route path="/ia" element={<IAPage />} />
-                  <Route path="/configuracoes/ia" element={<MinhaIAPage />} />
+                  <Route path="/configuracoes/ia" element={<Navigate to="/perfil" replace />} />
                   <Route path="/meus-agents" element={<MeusAgentsPage />} />
                   <Route path="/analise-documentos" element={<AnaliseDocumentosPage />} />
                   <Route path="/intimacoes" element={<IntimacoesPage />} />
@@ -98,8 +97,10 @@ export default function App() {
                   <Route path="/perfil" element={<PerfilPage />} />
                   <Route path="/integracao-orgaos" element={<IntegracaoOrgaosPage />} />
                   <Route path="/kea-store" element={<KeaStorePage />} />
-                  <Route path="/kea-store/certidoes" element={<CertificatesPage />} />
-                  <Route path="/kea-store/certidoes/:provider" element={<CertificatesPage />} />
+                  <Route path="/kea-store/certidoes" element={<CertificatesPage view="hub" />} />
+                  <Route path="/kea-store/certidoes/emitir" element={<CertificatesPage view="emitir" />} />
+                  <Route path="/kea-store/certidoes/consultar" element={<CertificatesPage view="consultar" />} />
+                  <Route path="/kea-store/certidoes/:provider" element={<CertificatesPage view="provider" />} />
                   <Route path="/certidoes" element={<Navigate to="/kea-store" replace />} />
                   <Route path="/certidoes/:provider" element={<CertificateRouteRedirect />} />
                   <Route path="/integracao-orgaos/tribunais-superiores" element={<ConsultaTribunaisSuperioresPage />} />

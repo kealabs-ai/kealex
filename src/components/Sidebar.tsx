@@ -88,7 +88,7 @@ export function Sidebar({ collapsed, mobileOpen, onClose, onToggle }: Props) {
           {isAdmin && <NavItem to="/gestao/creditos" label="Gestão de créditos" icon={Coins} collapsed={isCollapsed} onNavigate={onClose} />}
           {isAdmin && <NavItem to="/admin" label="Configurações" icon={Settings} collapsed={isCollapsed} onNavigate={onClose} />}
           {!isCollapsed && <p className="kea-nav-section kea-nav-section-separated">Inteligência</p>}
-          {aiMenuAllowed('/configuracoes/ia') && <NavItem to="/configuracoes/ia" label="Minhas chaves de IA" icon={KeyRound} collapsed={isCollapsed} onNavigate={onClose} />}
+          {aiMenuAllowed('/configuracoes/ia') && <NavItem to="/perfil" label="Minhas chaves de IA"icon={KeyRound} collapsed={isCollapsed} onNavigate={onClose} />}
           {aiMenuAllowed('/ia') && <NavItem to="/ia" label="Kealex AI Hub" icon={Sparkles} badge="IA" collapsed={isCollapsed} onNavigate={onClose} />}
           {user?.role === 'advogado' && aiMenuAllowed('/meus-agents') && <NavItem to="/meus-agents" label="Meus Agents" icon={Bot} collapsed={isCollapsed} onNavigate={onClose} />}
         </nav>

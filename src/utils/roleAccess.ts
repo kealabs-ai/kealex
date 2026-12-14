@@ -40,6 +40,13 @@ export function normalizeRolePath(pathname: string): string {
   return pathname
 }
 
+// Advogados e admins gerenciam as proprias chaves de IA; os demais dependem do menu liberado no plano.
+export const PERSONAL_AI_KEY_ROLES: readonly Role[] = ['advogado', 'admin']
+
+export function canManagePersonalAiKeys(role: Role | null | undefined, allowedMenus?: readonly string[]): boolean {
+  return (role != null && PERSONAL_AI_KEY_ROLES.includes(role)) || isPlanMenuAllowed('/configuracoes/ia', role, allowedMenus)
+}
+
 export function isPlanMenuAllowed(path: string, role: Role | null | undefined, allowedMenus?: readonly string[]): boolean {
   // Rotas de entrada do sistema não dependem da política de IA para concluir o login.
   if (path === '/processos' && role) return true

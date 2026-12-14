@@ -1,5 +1,29 @@
 # Notas de versão
 
+Este arquivo registra as alterações de cada versão do Kealex Frontend. As versões seguem o padrão SemVer (`MAJOR.MINOR.PATCH`).
+
+## V. 1.5.0 — 14/12/2026
+
+### Novidades
+
+- Certidões agora têm duas ações: Emitir Certidões e Consultar Certidões.
+- A tela de emissão reúne CND Federal, CND Estadual, CNDT e CRF/FGTS, com o canal de cada uma indicado no card.
+- Chaves pessoais de IA por tipo: modelo padrão de um provedor ou modelo específico.
+- Advogados e administradores podem cadastrar as próprias chaves de IA em Meu perfil.
+
+### Melhorias
+
+- A análise de documentos usa a chave de IA ativa do usuário; sem chave, usa a configuração do administrador.
+- O chip da análise mostra se a resposta usa "Minha chave" e o modelo em uso.
+- A análise de documentos não depende mais do Google Drive.
+- A chave do Google é confirmada com o Gemini ao salvar.
+- A tela de perfil removeu os cards de Google Drive e de cadastro de chave de provedor.
+
+### Correções
+
+- Ao salvar uma credencial recusada, a tela mostra o motivo informado pelo provedor.
+- A análise de documentos passou a usar a chave cadastrada pelo usuário.
+
 ## V. 1.4.0 — 08/12/2026
 
 ### Novidades e melhorias
@@ -9,9 +33,6 @@
 - Kea Store para consulta e gestão de créditos e integrações.
 - APIs de intimações e audiências atualizadas para a versão 1.
 - Melhorias na autenticação e no gerenciamento de permissões.
-
-
-Este arquivo registra as alterações de cada versão do Kealex Frontend. As versões seguem o padrão SemVer (`MAJOR.MINOR.PATCH`).
 
 ## V. 1.3.0 — 29/10/2026
 

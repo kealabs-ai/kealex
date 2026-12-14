@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4
+
+- Claude Code permission requests show a dialog; approval resumes the same session with only the approved tools.
+- Codex refused commands show a dialog; approval reruns the activity once with workspace-write sandbox.
+- A run that is not executed, fails, or lacks a granted permission returns its activity to To Do.
+- Activity colors follow the running execution only (In Progress / In Test).
+- Character motion follows only the status reported by events.
+
 ## 0.3.2
 
 - Add a play action to every activity and a sequential run-all queue backed by the configured Codex CLI.

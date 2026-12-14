@@ -58,7 +58,7 @@ export function IAPage() {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<boolean>(false)
@@ -70,15 +70,29 @@ export function IAPage() {
     ? agenteAtivo.ativo && Boolean((agenteAtivo as AgenteIA & { configured?: boolean }).configured || apiKey)
     : chavePessoalAtiva || (config && ((('configured' in config) && config.configured) || apiKey) && config.ativo))
 
+  // Rola somente o contêiner das mensagens. scrollIntoView rolava também os ancestrais com overflow hidden e cortava o topo da tela.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+    const el = scrollRef.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' })
+  }, [messages, streaming])
 
   const autoResize = () => {
     const el = textareaRef.current
     if (!el) return
     el.style.height = 'auto'
     el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+  }
+
+  // Sugestoes e acoes rapidas preenchem a caixa de texto (sem enviar) para o usuario revisar.
+  const selectPrompt = (text: string) => {
+    setInput(text)
+    requestAnimationFrame(() => {
+      autoResize()
+      const el = textareaRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(text.length, text.length)
+    })
   }
 
   const handleSend = useCallback(async (text?: string) => {
@@ -171,7 +185,7 @@ export function IAPage() {
       <div className="kea-ai-workspace flex-1 flex gap-0 overflow-hidden">
         {/* Left: Chat */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
+          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-6 space-y-6">
             {messages.length === 0 ? (
               <motion.div
                 className="max-w-2xl mx-auto"
@@ -180,12 +194,12 @@ export function IAPage() {
               >
                 {/* welcome */}
                 <div className="text-center mb-8">
-                  <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center mx-auto mb-4 shadow-xl shadow-indigo-200 dark:shadow-indigo-950/40">
+                  <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-[#102B46] to-[#087E96] flex items-center justify-center mx-auto mb-4 shadow-xl shadow-[#087E96]/25 dark:shadow-[#087E96]/20">
                     <Sparkles size={28} className="text-white" />
                   </div>
                   <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Olá, {user?.nome?.split(' ')[0]}!</h2>
                   <p className="text-slate-500 dark:text-slate-400 text-sm max-w-md mx-auto">
-                    Sou o <strong className="text-indigo-600 dark:text-indigo-400">Kealex AI</strong>, seu assistente jurídico inteligente. Posso ajudar com análise de casos, prazos, legislação e muito mais.
+                    Sou o <strong className="text-[#087E96] dark:text-[#4fc3d6]">Kealex AI</strong>, seu assistente jurídico inteligente. Posso ajudar com análise de casos, prazos, legislação e muito mais.
                   </p>
                 </div>
 
@@ -228,15 +242,15 @@ export function IAPage() {
                 {/* quick actions */}
                 <div className="mb-6">
                   <div className="flex items-center gap-2 mb-3">
-                    <Lightbulb size={14} className="text-indigo-400" />
+                    <Lightbulb size={14} className="text-[#087E96]" />
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ações rápidas</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {QUICK_ACTIONS.map((a) => (
                       <button
                         key={a}
-                        onClick={() => { setInput(a + ' '); textareaRef.current?.focus() }}
-                        className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:border-indigo-300 dark:hover:border-indigo-500/30 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 transition-all"
+                        onClick={() => selectPrompt(a + ' ')}
+                        className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:border-[#087E96]/50 dark:hover:border-[#087E96]/50 hover:text-[#087E96] dark:hover:text-[#4fc3d6] hover:bg-[#087E96]/5 dark:hover:bg-[#087E96]/10 transition-all"
                       >
                         {a} <ChevronRight size={11} />
                       </button>
@@ -247,7 +261,7 @@ export function IAPage() {
                 {/* suggested prompts */}
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Sparkles size={14} className="text-indigo-400" />
+                    <Sparkles size={14} className="text-[#087E96]" />
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Sugestões</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -256,17 +270,17 @@ export function IAPage() {
                         key={s.label}
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => handleSend(s.prompt)}
+                        onClick={() => selectPrompt(s.prompt)}
                         disabled={!hasConfig}
                         className={`flex items-start gap-3 p-3.5 border rounded-2xl text-left transition-all group ${
                           hasConfig
-                            ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-500/30 hover:shadow-sm hover:shadow-indigo-100 dark:hover:shadow-indigo-950/40'
+                            ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-[#087E96]/50 dark:hover:border-[#087E96]/50 hover:shadow-sm hover:shadow-[#087E96]/10 dark:hover:shadow-[#087E96]/10'
                             : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 opacity-50 cursor-not-allowed'
                         }`}
                       >
                         <span className="text-xl shrink-0">{s.icon}</span>
                         <div>
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-indigo-700 dark:group-hover:text-indigo-400">{s.label}</p>
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-[#087E96] dark:group-hover:text-[#4fc3d6]">{s.label}</p>
                           <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-2">{s.prompt}</p>
                         </div>
                       </motion.button>
@@ -280,14 +294,14 @@ export function IAPage() {
                   {messages.map((msg) => (
                     <motion.div
                       key={msg.id}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25 }}
+                      transition={{ duration: 0.2, ease: 'easeOut' }}
                       className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
                     >
                       {/* avatar */}
                       {msg.role === 'assistant' ? (
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shrink-0 shadow-md shadow-indigo-200 dark:shadow-indigo-950/40 mt-1">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#102B46] to-[#087E96] flex items-center justify-center shrink-0 shadow-md shadow-[#087E96]/20 mt-1">
                           <Bot size={15} className="text-white" />
                         </div>
                       ) : (
@@ -310,7 +324,7 @@ export function IAPage() {
                               {[0, 0.15, 0.3].map((d) => (
                                 <motion.div
                                   key={d}
-                                  className="w-2 h-2 bg-indigo-500 dark:bg-indigo-400 rounded-full"
+                                  className="w-2 h-2 bg-[#087E96] dark:bg-[#4fc3d6] rounded-full"
                                   animate={{ y: [0, -6, 0] }}
                                   transition={{ duration: 0.6, repeat: Infinity, delay: d }}
                                 />
@@ -356,16 +370,15 @@ export function IAPage() {
               </motion.div>
             )}
 
-            <div ref={bottomRef} />
           </div>
 
           {/* input area */}
           <div className="chat-input-bar shrink-0 border-t p-4 backdrop-blur">
             <div className="max-w-3xl mx-auto">
               <input ref={fileInputRef} type="file" className="hidden" multiple accept=".pdf,.doc,.docx,.txt,.md,.jpg,.jpeg,.png,image/jpeg,image/png" onChange={(event) => { if (event.target.files) setSelectedFiles((current) => [...current, ...Array.from(event.target.files ?? [])]); event.target.value = '' }} />
-              {selectedFiles.length > 0 && <div className="mb-2 flex flex-wrap gap-2" aria-label="Arquivos selecionados para análise">{selectedFiles.map((file, index) => <span key={`${file.name}-${file.size}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Paperclip size={13} className="shrink-0 text-indigo-500"/><span className="max-w-48 truncate">{file.name}</span><button type="button" onClick={() => setSelectedFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded p-0.5 text-slate-400 hover:text-red-600" aria-label={`Remover ${file.name}`}><X size={13}/></button></span>)}</div>}
+              {selectedFiles.length > 0 && <div className="mb-2 flex flex-wrap gap-2" aria-label="Arquivos selecionados para análise">{selectedFiles.map((file, index) => <span key={`${file.name}-${file.size}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Paperclip size={13} className="shrink-0 text-[#087E96]"/><span className="max-w-48 truncate">{file.name}</span><button type="button" onClick={() => setSelectedFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="rounded p-0.5 text-slate-400 hover:text-red-600" aria-label={`Remover ${file.name}`}><X size={13}/></button></span>)}</div>}
               <div className="chat-input-box relative flex items-end gap-3 rounded-2xl px-4 py-3 transition-all">
-                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={streaming || !hasConfig} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50 dark:hover:bg-slate-800" aria-label="Anexar arquivos ou imagens"><Paperclip size={17}/></button>
+                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={streaming || !hasConfig} className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-[#087E96] disabled:opacity-50 dark:hover:bg-slate-800" aria-label="Anexar arquivos ou imagens"><Paperclip size={17}/></button>
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -401,10 +414,11 @@ export function IAPage() {
 
         {/* Right: Document Editor */}
         <div className="chat-doc-panel hidden lg:flex lg:w-[500px] flex-col border-l">
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center">
+          {/* justify-center com conteúdo maior que a área empurra o topo para fora da rolagem; só centraliza no estado vazio */}
+          <div className={`flex-1 min-h-0 overflow-y-auto p-6 flex flex-col items-center ${messages.length === 0 ? 'justify-center' : 'justify-start'}`}>
             {messages.length === 0 ? (
               <div className="text-center">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-center mx-auto mb-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#087E96]/10 flex items-center justify-center mx-auto mb-3">
                   <Edit3 size={20} className="text-slate-400" />
                 </div>
                 <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Editor de Documentos</p>

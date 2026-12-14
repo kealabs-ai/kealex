@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 interface ModalProps {
@@ -9,15 +10,15 @@ interface ModalProps {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   closeOnBackdrop?: boolean
 }
 
-const sizes = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
+const sizes = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' }
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
-export function Modal({ title, subtitle, onClose, children, footer, size = 'md', closeOnBackdrop = true }: ModalProps) {
+export function Modal({ title, subtitle, onClose, children, footer, size = 'md', closeOnBackdrop = false }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   const titleId = useId()
@@ -59,7 +60,9 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md',
     }
   }, [])
 
-  return (
+  // Portal para o body: evita que o modal fique preso ao contexto de empilhamento de cabeçalhos
+  // e sidebars, o que o deixaria atrás deles.
+  return createPortal(
     <AnimatePresence>
       <motion.div
         className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
@@ -102,6 +105,7 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md',
           {footer && <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 sm:px-6">{footer}</div>}
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

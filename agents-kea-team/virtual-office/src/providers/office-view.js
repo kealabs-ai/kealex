@@ -14,6 +14,7 @@ class OfficeViewProvider {
     this.disposables = []
     this.fullscreenPanel = null
     this.executionBusy = false
+    this.activeTaskId = null
     this.queueCount = 0
     this.selectedCli = 'codex'
     this.selectedModel = ''
@@ -32,16 +33,18 @@ class OfficeViewProvider {
   }
 
   html(webview) {
+    const motion = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'motion.js'))
+    const board = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'board-rules.js'))
     const script = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'app.js'))
     const style = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'styles.css'))
     const agentStyle = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview', 'agents.css'))
     const logo = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'assets', 'icons', 'kealex.png'))
     const nonce = require('node:crypto').randomBytes(18).toString('base64')
-    return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="kea-logo" content="${logo}"><link rel="stylesheet" href="${style}"><link rel="stylesheet" href="${agentStyle}"><title>KEA TEAM - LAB CANASTRA</title></head><body><div id="root" aria-live="polite"></div><script nonce="${nonce}" src="${script}"></script></body></html>`
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="kea-logo" content="${logo}"><link rel="stylesheet" href="${style}"><link rel="stylesheet" href="${agentStyle}"><title>KEA TEAM - LAB CANASTRA</title></head><body><div id="root" aria-live="polite"></div><script nonce="${nonce}" src="${motion}"></script><script nonce="${nonce}" src="${board}"></script><script nonce="${nonce}" src="${script}"></script></body></html>`
   }
 
   publishOne(webview) {
-    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
+    webview.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: webview === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, activeTaskId: this.activeTaskId, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
     if (this.codexResponse) webview.postMessage({ type: 'codex-response', ...this.codexResponse })
   }
 
@@ -52,7 +55,7 @@ class OfficeViewProvider {
   }
 
   publish() {
-    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
+    for (const view of this.views) view.postMessage({ type: 'state', state: toJSON(this.state), history: this.history, tokenUsage: this.tokenUsage, fullscreen: view === this.fullscreenPanel?.webview, executionBusy: this.executionBusy, activeTaskId: this.activeTaskId, queueCount: this.queueCount, selectedCli: this.selectedCli, selectedModel: this.selectedModel, cliOptions: this.cliOptions })
   }
 
   toggleFullscreen() {
