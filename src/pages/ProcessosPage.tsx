@@ -26,6 +26,7 @@ import { processosApi, type ProcessoClienteInput, type ProcessoClienteVinculado,
 import { clientesApi } from '../api/clientes'
 import type { Processo, StatusProcesso } from '../types'
 import type { Cliente } from '../types'
+import { datajudProcessos, formatDatajudDate } from '../utils/datajud'
 
 type FormData = {
   numero: string; titulo: string; descricao: string
@@ -292,7 +293,8 @@ export function ProcessosPage() {
       try {
         const response = await usuariosApi.consultarProcessoDataJud({ tribunal, numeroProcesso: numero })
         if (String(getValues('numero') ?? '').replace(/\D/g, '') !== numero) return
-        const processo = response?.hits?.hits?.[0]?._source
+        // Um mesmo número pode ter mais de um grau; o cadastro usa o primeiro retornado.
+        const processo = datajudProcessos(response)[0]
         if (!processo) {
           setConsultaStatus('Nenhum processo encontrado para esse número. Você pode preencher os dados manualmente.')
           return
@@ -300,7 +302,7 @@ export function ProcessosPage() {
         const assuntos = Array.isArray(processo.assuntos)
           ? processo.assuntos.map((assunto) => assunto.nome).filter((nome): nome is string => Boolean(nome))
           : []
-        const descricao = [assuntos.length ? `Assuntos: ${assuntos.join(', ')}` : '', processo.dataAjuizamento ? `Data de ajuizamento: ${new Date(processo.dataAjuizamento).toLocaleDateString('pt-BR')}` : ''].filter(Boolean).join('\n')
+        const descricao = [assuntos.length ? `Assuntos: ${assuntos.join(', ')}` : '', processo.dataAjuizamento ? `Data de ajuizamento: ${formatDatajudDate(processo.dataAjuizamento)}` : ''].filter(Boolean).join('\n')
         const preencheSeVazio = (campo: 'titulo' | 'vara' | 'tribunal' | 'descricao', valor?: string) => {
           if (valor && !String(getValues(campo) ?? '').trim()) setValue(campo, valor, { shouldDirty: false })
         }
@@ -426,6 +428,8 @@ export function ProcessosPage() {
   }
 
   const onSubmit = (data: FormData) => {
+    // Salvar só vale na última etapa; em etapas anteriores o envio é ignorado.
+    if (activeStep < PROCESS_STEPS.length - 1) return
     const links: ProcessoClienteInput[] = selectedProcessClients.map((client) => ({
       clienteId: client.id, proceduralRole: client.proceduralRole, proceduralPole: client.proceduralPole ?? undefined,
       isPrimary: client.isPrimary, notes: client.notes ?? undefined,
@@ -665,13 +669,23 @@ export function ProcessosPage() {
               <div className="flex gap-2">
                 {activeStep > 0 && <Button variant="secondary" type="button" onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Voltar</Button>}
                 {activeStep < PROCESS_STEPS.length - 1
-                  ? <Button type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
-                  : <Button type="submit" form="processo-form" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
+                  // key distinta impede o React de reaproveitar o mesmo botão: o clique em Continuar não pode virar envio ao trocar para Salvar.
+                  ? <Button key="proximo" type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
+                  : <Button key="salvar" type="submit" form="processo-form" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
               </div>
             </div>
           }
         >
-          <form id="processo-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            id="processo-form"
+            onSubmit={handleSubmit(onSubmit)}
+            onKeyDown={(event) => {
+              // Enter em campos comuns não pode enviar o formulário: o processo só é salvo pelo botão "Salvar Processo".
+              const tag = (event.target as HTMLElement).tagName
+              if (event.key === 'Enter' && tag !== 'TEXTAREA' && tag !== 'BUTTON') event.preventDefault()
+            }}
+            className="space-y-4"
+          >
             <nav aria-label="Etapas do processo" className="grid grid-cols-4 gap-2">
               {PROCESS_STEPS.map((step, index) => <button key={step.title} type="button" disabled={index > activeStep} onClick={() => setActiveStep(index)} className={`rounded-lg px-2 py-2 text-left text-xs transition-colors ${index === activeStep ? 'bg-indigo-600 text-white' : index < activeStep ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`}>
                 <span className="block font-semibold">{index + 1}. {step.title}</span>
@@ -799,8 +813,10 @@ export function ProcessosPage() {
                   onChange={(e) => setNovaFase(e.target.value)}
                   placeholder="Ex: Distribuição, Citação..."
                   className="flex-1 px-3 py-2 text-sm bg-transparent border border-slate-200 dark:border-indigo-950/60 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 transition-all text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' && novaFase.trim()) {
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    if (novaFase.trim()) {
                       setCustomFases([...customFases, novaFase.trim()])
                       setNovaFase('')
                     }
@@ -856,10 +872,16 @@ export function ProcessosPage() {
           onClose={closeGuia}
         >
           <form onSubmit={handleSubmitGuia(onSubmitGuia)} className="space-y-4">
-            <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/20 rounded-xl">
-              <p className="text-sm font-semibold text-indigo-900 dark:text-indigo-300 mb-1">Processo Selecionado</p>
-              <p className="text-xs text-indigo-700 dark:text-indigo-400 font-mono">{selectedProcesso.numero}</p>
-              <p className="text-xs text-indigo-700 dark:text-indigo-400">{selectedProcesso.titulo}</p>
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                background: 'color-mix(in srgb, var(--kealex-primary) 8%, var(--kealex-surface))',
+                borderColor: 'color-mix(in srgb, var(--kealex-primary) 25%, var(--kealex-border))',
+              }}
+            >
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--kealex-primary)' }}>Processo Selecionado</p>
+              <p className="text-xs font-mono" style={{ color: 'var(--kealex-text)' }}>{selectedProcesso.numero}</p>
+              <p className="text-xs" style={{ color: 'var(--kealex-text-muted)' }}>{selectedProcesso.titulo}</p>
             </div>
 
             <Select label="Tipo de Guia" {...registerGuia('tipo')}>
@@ -892,13 +914,19 @@ export function ProcessosPage() {
               {...registerGuia('descricao')}
             />
 
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/20 rounded-xl">
-              <p className="text-xs text-amber-800 dark:text-amber-300">
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                background: 'color-mix(in srgb, var(--kealex-warning) 10%, var(--kealex-surface))',
+                borderColor: 'color-mix(in srgb, var(--kealex-warning) 30%, var(--kealex-border))',
+              }}
+            >
+              <p className="text-xs" style={{ color: 'var(--kealex-text)' }}>
                 💡 A guia será gerada em formato PDF com código de barras para pagamento bancário e símbolo da justiça federal.
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-indigo-950/40">
+            <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--kealex-border)' }}>
               <Button variant="secondary" type="button" onClick={closeGuia}>Cancelar</Button>
               <Button type="submit" icon={<Download size={15} />}>Gerar e Baixar Guia</Button>
             </div>

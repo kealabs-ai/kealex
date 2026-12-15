@@ -7,6 +7,7 @@ import { PageBanner } from '../components/PageBanner'
 import { useAuth } from '../context/useAuth'
 import { usuariosApi } from '../api/usuarios'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import { complementoTexto, datajudProcessos, formatDatajudDate, grauLabel, movementTime, nivelSigiloLabel, type DatajudMovement, type DatajudProcess, type DatajudResponse } from '../utils/datajud'
 
 const tribunaisSuperiores = [
   { alias: 'stj', sigla: 'STJ', nome: 'Superior Tribunal de Justiça' },
@@ -73,33 +74,6 @@ const tribunaisEstaduais = [
 
 type ConsultaRamo = 'superiores' | 'estadual' | 'federal' | 'trabalho' | 'eleitoral' | 'militar'
 
-type DatajudMovement = {
-  codigo?: number
-  nome?: string
-  dataHora?: string
-  complementosTabelados?: Array<{ nome?: string; valor?: number | string; descricao?: string }>
-  complementos?: string[]
-}
-
-type DatajudProcess = {
-  numeroProcesso?: string
-  tribunal?: string
-  grau?: string
-  dataAjuizamento?: string
-  dataHoraUltimaAtualizacao?: string
-  classe?: { nome?: string; codigo?: number }
-  sistema?: { nome?: string }
-  orgaoJulgador?: { nome?: string }
-  assuntos?: Array<{ nome?: string }>
-  movimentos?: DatajudMovement[]
-}
-
-type DatajudSearchResponse = {
-  hits?: {
-    total?: { value?: number }
-    hits?: Array<{ _source?: DatajudProcess }>
-  }
-}
 
 function formatProcessNumber(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 20)
@@ -112,13 +86,7 @@ function formatProcessNumber(value: string) {
 }
 
 function formatDate(value?: string, includeTime = false) {
-  if (!value) return 'Não informado'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Não informado'
-  return new Intl.DateTimeFormat('pt-BR', includeTime
-    ? { dateStyle: 'long', timeStyle: 'short' }
-    : { dateStyle: 'long' },
-  ).format(date)
+  return formatDatajudDate(value, includeTime)
 }
 
 export function ConsultaTribunaisSuperioresPage() {
@@ -162,10 +130,15 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
   const pageTitle = config.title
   const tribunalInicial = searchParams.get('tribunal')
   const [tribunal, setTribunal] = useState(tribunalOptions.some((item) => item.alias === tribunalInicial) ? tribunalInicial! : config.initial)
-  const [processo, setProcesso] = useState<DatajudProcess | null>(null)
+  // Um mesmo número pode trazer mais de um grau (ex.: 2º e 1º grau); o usuário escolhe qual detalhar.
+  const [resultados, setResultados] = useState<DatajudProcess[]>([])
+  const [grauIndex, setGrauIndex] = useState(0)
+  const processo: DatajudProcess | null = resultados[grauIndex] ?? null
   const [errorMessage, setErrorMessage] = useState('')
   const [searchedNumber, setSearchedNumber] = useState('')
   const [isSearching, setIsSearching] = useState(false)
+  const [movementOrder, setMovementOrder] = useState<'recentes' | 'antigas'>('recentes')
+  const [movementFilter, setMovementFilter] = useState('')
 
   const { data: publicKeys = [], isLoading: loadingKey } = useQuery({
     queryKey: ['public-keys', user?.id],
@@ -175,15 +148,39 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
 
   const publicKey = publicKeys.find((item) => item.orgao.trim().toLocaleLowerCase('pt-BR') === chaveOrgao.toLocaleLowerCase('pt-BR'))?.chavePublica
   const selectedTribunal = tribunalOptions.find((item) => item.alias === tribunal) ?? tribunalOptions[0]
-  const movements = [...(processo?.movimentos ?? [])].sort((a, b) => {
-    const dateA = a.dataHora ? new Date(a.dataHora).getTime() : 0
-    const dateB = b.dataHora ? new Date(b.dataHora).getTime() : 0
-    return dateA - dateB
+  // Histórico completo, sempre em ordem cronológica; a ordem de exibição e o filtro são aplicados depois.
+  const sortedMovements = [...(processo?.movimentos ?? [])].sort((a, b) => movementTime(a) - movementTime(b))
+  const latestMovement = sortedMovements[sortedMovements.length - 1]
+  const firstMovement = sortedMovements[0]
+  const term = movementFilter.trim().toLowerCase()
+  const movements = (movementOrder === 'recentes' ? [...sortedMovements].reverse() : sortedMovements).filter((movement) => {
+    if (!term) return true
+    const haystack = [movement.nome, ...(movement.complementos ?? []), ...(movement.complementosTabelados ?? []).map((item) => [item.nome, item.valor, item.descricao].filter(Boolean).join(' '))].filter(Boolean).join(' ').toLowerCase()
+    return haystack.includes(term)
   })
+  // Resumo dos tipos de movimentação mais frequentes, para dar visão geral do histórico.
+  const tiposFrequentes = Object.entries(sortedMovements.reduce<Record<string, number>>((acc, movement) => {
+    const nome = movement.nome ?? 'Movimentação processual'
+    acc[nome] = (acc[nome] ?? 0) + 1
+    return acc
+  }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8)
+  const movementGroups = movements.reduce<{ key: string; label: string; items: DatajudMovement[] }[]>((groups, movement) => {
+    const date = movement.dataHora ? new Date(movement.dataHora) : null
+    const valid = Boolean(date && !Number.isNaN(date.getTime()))
+    const key = valid && date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : 'sem-data'
+    let group = groups.find((item) => item.key === key)
+    if (!group) {
+      group = { key, label: valid && date ? new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(date) : 'Sem data', items: [] }
+      groups.push(group)
+    }
+    group.items.push(movement)
+    return groups
+  }, [])
 
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setProcesso(null)
+    setResultados([])
+    setGrauIndex(0)
     setErrorMessage('')
 
     const digits = numeroProcesso.replace(/\D/g, '')
@@ -199,16 +196,16 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
     setIsSearching(true)
     setSearchedNumber(digits)
     try {
-      const result = await usuariosApi.consultarProcessoDataJud({
+      const result: DatajudResponse = await usuariosApi.consultarProcessoDataJud({
         tribunal: selectedTribunal.alias,
         numeroProcesso: digits,
-      }) as DatajudSearchResponse
-      const hit = result.hits?.hits?.[0]?._source
-      if (!hit) {
+      })
+      const encontrados = datajudProcessos(result)
+      if (encontrados.length === 0) {
         setErrorMessage('Nenhum processo público foi localizado nesse tribunal com o número informado.')
         return
       }
-      setProcesso(hit)
+      setResultados(encontrados)
     } catch (error) {
       setErrorMessage(safeApiErrorMessage(error, 'Não foi possível consultar o DataJud agora.'))
     } finally {
@@ -272,6 +269,7 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
             </div>
           </section>
 
+          {isSearching && <p role="status" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">Consultando o DataJud. A resposta pode levar até 1 minuto; aguarde sem fechar a página.</p>}
           {errorMessage && (
             <div role="alert" className="flex items-start gap-3 rounded-xl border border-[#F96313]/25 bg-[#FFF7ED] px-4 py-3 text-sm text-[#102B46] dark:border-[#F96313]/25 dark:bg-[#FFF7ED] dark:text-[#102B46]">
               <CircleAlert size={18} className="mt-0.5 shrink-0 text-[#F96313]" />
@@ -279,6 +277,16 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
             </div>
           )}
 
+          {resultados.length > 1 && (
+            <div role="group" aria-label="Grau do processo" className="flex flex-wrap gap-2">
+              {resultados.map((item, index) => (
+                <button key={`${item.id ?? item.grau}-${index}`} type="button" aria-pressed={grauIndex === index} onClick={() => setGrauIndex(index)} className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${grauIndex === index ? 'border-[#087E96] bg-[#087E96] text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-[#087E96] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>
+                  {grauLabel(item.grau)}
+                  <span className="ml-2 text-xs font-normal opacity-80">{item.movimentos?.length ?? 0} mov.</span>
+                </button>
+              ))}
+            </div>
+          )}
           {processo && (
             <>
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-7">
@@ -286,7 +294,7 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
                   <div className="flex items-start gap-3">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#087E96]/10 text-[#087E96] dark:bg-[#20B987]/15 dark:text-[#20B987]"><Gavel size={20} /></span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#087E96] dark:text-[#20B987]">{processo.tribunal ?? selectedTribunal.sigla} · {processo.grau ?? 'Grau não informado'}</p>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#087E96] dark:text-[#20B987]">{processo.tribunal ?? selectedTribunal.sigla} · {grauLabel(processo.grau)}</p>
                       <h2 className="mt-1 break-all font-mono text-lg font-bold text-[#102B46] dark:text-white sm:text-xl">{formatProcessNumber(processo.numeroProcesso ?? searchedNumber)}</h2>
                       <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">{processo.classe?.nome ?? 'Classe processual não informada'}</p>
                     </div>
@@ -298,6 +306,8 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
                   <InfoItem label="Órgão julgador" value={processo.orgaoJulgador?.nome ?? 'Não informado'} />
                   <InfoItem label="Distribuição" value={formatDate(processo.dataAjuizamento)} />
                   <InfoItem label="Sistema" value={processo.sistema?.nome ?? 'Não informado'} />
+                  <InfoItem label="Formato" value={processo.formato?.nome ?? 'Não informado'} />
+                  <InfoItem label="Sigilo" value={nivelSigiloLabel(processo.nivelSigilo)} />
                   <InfoItem label="Assunto" value={processo.assuntos?.map((item) => item.nome).filter(Boolean).join(', ') || 'Não informado'} />
                 </dl>
               </section>
@@ -310,28 +320,83 @@ function ConsultaDataJudPage({ ramo }: { ramo: ConsultaRamo }) {
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Movimentações disponibilizadas pelo {processo.tribunal ?? selectedTribunal.sigla} no DataJud.</p>
                   </div>
                 </div>
-                {movements.length === 0 ? (
+                {sortedMovements.length > 0 && (
+                  <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{sortedMovements.length} {sortedMovements.length === 1 ? 'movimentação' : 'movimentações'} · de {formatDate(firstMovement?.dataHora)} até {formatDate(latestMovement?.dataHora)}</p>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input type="search" value={movementFilter} onChange={(event) => setMovementFilter(event.target.value)} placeholder="Filtrar por texto ou complemento" aria-label="Filtrar movimentações" className="kea-ui-input h-10 w-full rounded-xl border px-3 text-sm sm:w-64" />
+                      <div role="group" aria-label="Ordem das movimentações" className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-950">
+                        {([['recentes', 'Mais recentes'], ['antigas', 'Mais antigas']] as const).map(([value, label]) => (
+                          <button key={value} type="button" aria-pressed={movementOrder === value} onClick={() => setMovementOrder(value)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${movementOrder === value ? 'bg-white text-[#102B46] shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}>{label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {sortedMovements.length === 0 ? (
                   <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">O DataJud não retornou movimentações para este processo.</p>
+                ) : movements.length === 0 ? (
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">Nenhuma movimentação corresponde ao filtro.</p>
                 ) : (
-                  <ol className="relative ml-2 border-l-2 border-[#087E96]/20 pl-6 dark:border-[#20B987]/20">
-                    {movements.map((movement, index) => {
-                      const isLatest = index === movements.length - 1
-                      const complements = [
-                        ...(movement.complementos ?? []),
-                        ...(movement.complementosTabelados ?? []).map((item) => [item.nome, item.valor, item.descricao].filter(Boolean).join(' · ')),
-                      ].filter(Boolean)
-                      return (
-                        <li key={`${movement.codigo ?? 'mov'}-${movement.dataHora ?? index}-${index}`} className="relative pb-7 last:pb-0">
-                          <span className={`absolute -left-[calc(1.5rem+5px)] top-1.5 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 ${isLatest ? 'bg-[#F96313] ring-4 ring-[#F96313]/15' : 'bg-[#087E96] dark:bg-[#20B987]'}`} />
-                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                            <h3 className={`text-sm font-semibold ${isLatest ? 'text-[#102B46] dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>{movement.nome ?? 'Movimentação processual'}</h3>
-                            <time className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{formatDate(movement.dataHora, true)}</time>
-                          </div>
-                          {complements.length > 0 && <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{complements.map((item, itemIndex) => <li key={`${itemIndex}-${item}`}>{item}</li>)}</ul>}
-                        </li>
-                      )
-                    })}
-                  </ol>
+                  <div className="space-y-8">
+                    <div role="group" className="flex flex-wrap gap-2" aria-label="Tipos de movimentação mais frequentes">
+                      {tiposFrequentes.map(([nome, total]) => (
+                        <span key={nome} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                          {nome}
+                          <span className="rounded-full bg-[#087E96]/15 px-1.5 text-[11px] font-bold text-[#087E96] dark:text-[#20B987]">{total}</span>
+                        </span>
+                      ))}
+                    </div>
+                    {movementGroups.map((group) => (
+                      <section key={group.key} aria-label={`Movimentações de ${group.label}`}>
+                        <h3 className="mb-4 flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#087E96] dark:text-[#20B987]">
+                          <CalendarDays size={14} aria-hidden="true" />
+                          {group.label}
+                          <span className="font-medium normal-case tracking-normal text-slate-500 dark:text-slate-400">· {group.items.length} {group.items.length === 1 ? 'movimentação' : 'movimentações'}</span>
+                        </h3>
+                        <ol className="relative ml-2 border-l-2 border-[#087E96]/20 pl-6 dark:border-[#20B987]/20">
+                          {group.items.map((movement) => {
+                            const isLatest = movement === latestMovement
+                            const orgaoMovimento = movement.orgaoJulgador?.nome
+                            const tabelados = movement.complementosTabelados ?? []
+                            const complements = [
+                              ...(movement.complementos ?? []),
+                              ...(movement.complementosTabelados ?? []).map(complementoTexto),
+                              ...(orgaoMovimento && orgaoMovimento !== processo?.orgaoJulgador?.nome ? [`Órgão julgador: ${orgaoMovimento}`] : []),
+                            ].filter(Boolean)
+                            return (
+                              <li key={`${movement.codigo ?? 'mov'}-${movement.dataHora ?? ''}-${sortedMovements.indexOf(movement)}`} className="relative pb-7 last:pb-0">
+                                <span className={`absolute -left-[calc(1.5rem+5px)] top-1.5 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 ${isLatest ? 'bg-[#F96313] ring-4 ring-[#F96313]/15' : 'bg-[#087E96] dark:bg-[#20B987]'}`} />
+                                <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                                  <h4 className={`text-sm font-semibold ${isLatest ? 'text-[#102B46] dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>{movement.nome ?? 'Movimentação processual'}{isLatest && <span className="ml-2 rounded-full bg-[#F96313]/10 px-2 py-0.5 text-[11px] font-bold text-[#F96313]">Mais recente</span>}</h4>
+                                  <time className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{formatDate(movement.dataHora, true)}</time>
+                                </div>
+                                {complements.length > 0 && <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{complements.map((item, itemIndex) => <li key={`${itemIndex}-${item}`}>{item}</li>)}</ul>}
+                                <details className="group mt-3">
+                                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-[#087E96] hover:underline dark:text-[#20B987]">Ver detalhes da movimentação</summary>
+                                  <dl className="mt-3 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-700 dark:bg-slate-950 sm:grid-cols-2">
+                                    <div><dt className="font-medium text-slate-500 dark:text-slate-400">Código da movimentação</dt><dd className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">{movement.codigo ?? 'Não informado'}</dd></div>
+                                    <div><dt className="font-medium text-slate-500 dark:text-slate-400">Data e hora</dt><dd className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">{formatDate(movement.dataHora, true)}</dd></div>
+                                    <div className="sm:col-span-2"><dt className="font-medium text-slate-500 dark:text-slate-400">Órgão julgador</dt><dd className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">{movement.orgaoJulgador?.nome ?? 'Não informado'}{movement.orgaoJulgador?.codigo !== undefined && <span className="ml-2 font-normal text-slate-500 dark:text-slate-400">código {movement.orgaoJulgador.codigo}</span>}</dd></div>
+                                    <div className="sm:col-span-2"><dt className="font-medium text-slate-500 dark:text-slate-400">Complementos tabelados</dt>
+                                      {tabelados.length === 0 ? <dd className="mt-0.5 text-slate-500 dark:text-slate-400">Nenhum complemento informado.</dd> : (
+                                        <dd className="mt-1 overflow-x-auto">
+                                          <table className="w-full min-w-[420px] text-left">
+                                            <thead className="text-[11px] uppercase text-slate-500 dark:text-slate-400"><tr><th className="py-1 pr-3 font-semibold">Tipo</th><th className="py-1 pr-3 font-semibold">Código</th><th className="py-1 pr-3 font-semibold">Valor</th><th className="py-1 font-semibold">Descrição</th></tr></thead>
+                                            <tbody className="text-slate-800 dark:text-slate-100">{tabelados.map((item, itemIndex) => <tr key={`${item.codigo ?? 'c'}-${itemIndex}`} className="border-t border-slate-200 dark:border-slate-800"><td className="py-1.5 pr-3">{item.descricao?.replace(/_/g, ' ') ?? '—'}</td><td className="py-1.5 pr-3">{item.codigo ?? '—'}</td><td className="py-1.5 pr-3">{item.valor ?? '—'}</td><td className="py-1.5">{item.nome ?? '—'}</td></tr>)}</tbody>
+                                          </table>
+                                        </dd>
+                                      )}
+                                    </div>
+                                  </dl>
+                                </details>
+                              </li>
+                            )
+                          })}
+                        </ol>
+                      </section>
+                    ))}
+                  </div>
                 )}
                 {processo.dataHoraUltimaAtualizacao && <p className="mt-6 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">Dados atualizados em {formatDate(processo.dataHoraUltimaAtualizacao, true)} · Fonte: DataJud/CNJ.</p>}
               </section>
