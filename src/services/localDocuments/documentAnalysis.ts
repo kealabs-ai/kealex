@@ -12,7 +12,7 @@ export interface AnalysisDocumentInput {
 export interface DocumentAnalysisResult {
   answer: string
   documentNames: string[]
-  // O backend seleciona trechos por relevância e não informa truncamento; mantido por compatibilidade de tipo.
+  // True quando o backend omitiu trechos dos documentos ou a resposta foi cortada pelo limite do modelo.
   truncated: boolean
 }
 
@@ -96,7 +96,7 @@ export async function analyzeDocumentsWithAdminLlm(
     return {
       answer: mensagem.content || '',
       documentNames: documents.map((document) => document.name),
-      truncated: false,
+      truncated: mensagem.truncated === true,
     }
   } finally {
     // A tela não mantém histórico de análises: a conversa temporária é removida ao final.

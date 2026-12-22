@@ -97,8 +97,8 @@ export function AnalysisResultPanel({
             </div>
           )}
           {status === 'error' && (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
-              <AlertCircle size={17} className="mt-0.5 shrink-0" />
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span className="whitespace-pre-line">{errorMessage(error)}</span>
             </div>
           )}
@@ -110,8 +110,8 @@ export function AnalysisResultPanel({
                   {lastRun.label} · {lastRun.count} {lastRun.count === 1 ? 'documento' : 'documentos'} · {formatRelativeTime(lastRun.at)}
                 </p>
               )}
-              {result.truncated && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Parte do texto foi omitida por limite de tamanho; a análise pode estar incompleta.</p>}
-              <div className="text-sm leading-6">
+              {result.truncated && <p role="status" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">A análise pode estar incompleta: parte do texto dos documentos ficou fora do limite de contexto ou a resposta atingiu o limite de tamanho do modelo. Refine a instrução ou analise menos documentos.</p>}
+              <div className="min-w-0 break-words text-sm leading-6">
                 <MarkdownRenderer content={highlightCitations(result.answer)} />
               </div>
             </>

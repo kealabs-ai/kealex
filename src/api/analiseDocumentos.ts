@@ -16,6 +16,8 @@ export type AnaliseMensagem = {
   role: 'user' | 'assistant'
   content: string
   createdAt: string
+  // Presente na resposta do envio: a análise pode estar incompleta (trechos fora do contexto ou resposta cortada).
+  truncated?: boolean
 }
 
 export type AnaliseConversa = {

@@ -6,14 +6,23 @@ import { TopBar } from '../components/TopBar'
 import { AssinaturaModal } from '../components/AssinaturaModal'
 import { Modal } from '../components/Modal'
 import { assinaturaApi, PLANOS_CONFIG, type BillingProfile } from '../api/assinatura'
-import { usuariosApi } from '../api/usuarios'
+import { usuariosApi, type ChavePublicaIntegracao } from '../api/usuarios'
 import { useAuth } from '../context/useAuth'
 import { useToast } from '../components/Toast'
 import { PROFILE_AVATARS, ProfileAvatar } from '../components/ProfileAvatar'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
+import { configuracoesApi, type UserIaApiKey } from '../api/configuracoes'
+import { providerLabel } from '../utils/iaProviders'
 import { IaCredentialForm } from '../components/MinhaIAKeysSection'
 import { useAIPolicy } from '../hooks/useAIPolicy'
 import { canManagePersonalAiKeys } from '../utils/roleAccess'
+
+type KeyRow = { kind: 'integracao'; item: ChavePublicaIntegracao } | { kind: 'ia'; item: UserIaApiKey }
+
+function keyRowSearchText(row: KeyRow): string {
+  if (row.kind === 'integracao') return `${row.item.orgao} ${row.item.chavePublica}`
+  return `${providerLabel(row.item.provider)} ${row.item.tipo === 'modelo' ? row.item.model : ''} ${row.item.api_key_masked} credencial de IA`
+}
 
 export function PerfilPage() {
   const { user, updateUser } = useAuth()
@@ -28,6 +37,7 @@ export function PerfilPage() {
   const [editingPublicKeyId, setEditingPublicKeyId] = useState<string | null>(null)
   const [publicKeyModalOpen, setPublicKeyModalOpen] = useState(false)
   const [publicKeyKind, setPublicKeyKind] = useState<'integracao' | 'ia'>('integracao')
+  const [editingIaKey, setEditingIaKey] = useState<UserIaApiKey | null>(null)
   const { data: aiPolicy } = useAIPolicy()
   const aiAllowed = canManagePersonalAiKeys(user?.role, aiPolicy?.allowed_menus)
   const [tenantForm, setTenantForm] = useState<BillingProfile | null>(null)
@@ -50,6 +60,11 @@ export function PerfilPage() {
     queryKey: ['public-keys', user?.id],
     queryFn: usuariosApi.listarChavesPublicas,
     enabled: Boolean(user),
+  })
+  const { data: minhasChavesIa = [], isLoading: loadingIaKeys } = useQuery({
+    queryKey: ['minhas-chaves-ia'],
+    queryFn: configuracoesApi.getMyIaKeys,
+    enabled: Boolean(user) && aiAllowed,
   })
   useEffect(() => {
     setNome(user?.nome ?? '')
@@ -114,7 +129,19 @@ export function PerfilPage() {
     },
   })
 
-  function openPublicKeyModal(item?: (typeof publicKeys)[number]) {
+  const removeIaKeyMutation = useMutation({
+    mutationFn: (id: string) => configuracoesApi.deleteMyIaKey(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['minhas-chaves-ia'] })
+      toastSuccess('Credencial de IA removida.')
+    },
+    onError: (err: unknown) => {
+      toastError(safeApiErrorMessage(err, 'Não foi possível remover a credencial de IA.'))
+    },
+  })
+
+  function openPublicKeyModal(item?: ChavePublicaIntegracao) {
+    setEditingIaKey(null)
     setEditingPublicKeyId(item?.id ?? null)
     setOrgao(item?.orgao ?? 'Tribunais Superiores')
     setChavePublica(item?.chavePublica ?? '')
@@ -122,7 +149,14 @@ export function PerfilPage() {
     setPublicKeyModalOpen(true)
   }
 
+  function openIaKeyModal(item: UserIaApiKey) {
+    setEditingIaKey(item)
+    setPublicKeyKind('ia')
+    setPublicKeyModalOpen(true)
+  }
+
   function closeKeyModal() {
+    setEditingIaKey(null)
     setPublicKeyModalOpen(false)
     setEditingPublicKeyId(null)
     setChavePublica('')
@@ -220,14 +254,17 @@ export function PerfilPage() {
           : null
       })()
     : null
+  const keyRows: KeyRow[] = [
+    ...publicKeys.map((item) => ({ kind: 'integracao' as const, item })),
+    ...minhasChavesIa.map((item) => ({ kind: 'ia' as const, item })),
+  ]
+  const loadingKeys = loadingPublicKeys || loadingIaKeys
   const normalizedPublicKeySearch = publicKeySearch.trim().toLocaleLowerCase('pt-BR')
-  const filteredPublicKeys = publicKeys.filter((item) =>
-    `${item.orgao} ${item.chavePublica}`.toLocaleLowerCase('pt-BR').includes(normalizedPublicKeySearch),
-  )
+  const filteredKeyRows = keyRows.filter((row) => keyRowSearchText(row).toLocaleLowerCase('pt-BR').includes(normalizedPublicKeySearch))
   const publicKeysPerPage = 5
-  const publicKeyPageCount = Math.max(1, Math.ceil(filteredPublicKeys.length / publicKeysPerPage))
+  const publicKeyPageCount = Math.max(1, Math.ceil(filteredKeyRows.length / publicKeysPerPage))
   const currentPublicKeyPage = Math.min(publicKeyPage, publicKeyPageCount)
-  const visiblePublicKeys = filteredPublicKeys.slice(
+  const visibleKeyRows = filteredKeyRows.slice(
     (currentPublicKeyPage - 1) * publicKeysPerPage,
     currentPublicKeyPage * publicKeysPerPage,
   )
@@ -317,8 +354,8 @@ export function PerfilPage() {
                   type="search"
                   value={publicKeySearch}
                   onChange={(event) => { setPublicKeySearch(event.target.value); setPublicKeyPage(1) }}
-                  placeholder="Buscar por órgão ou chave pública"
-                  aria-label="Buscar chaves públicas por órgão ou chave"
+                  placeholder="Buscar por órgão, provedor ou chave"
+                  aria-label="Buscar chaves e credenciais por órgão, provedor ou chave"
                   className="w-full rounded-xl border border-[var(--kealex-border)] bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 outline-none transition focus:border-[#087E96]/40 focus:ring-2 focus:ring-[#087E96]/10 dark:border-[rgba(190,210,235,.13)] dark:bg-[#0b1e33] dark:text-[#d2e2f4]"
                 />
               </label>
@@ -331,41 +368,56 @@ export function PerfilPage() {
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="bg-[#F5F8FC] text-xs uppercase tracking-wide text-[var(--kealex-text-muted)] dark:bg-[#0b1e33] dark:text-slate-400">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold">Órgão</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Chave Pública</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Órgão ou provedor</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Chave</th>
                     <th scope="col" className="px-4 py-3 text-right font-semibold">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-white/10">
-                  {loadingPublicKeys ? (
+                  {loadingKeys ? (
                     <tr><td colSpan={3} className="px-4 py-8 text-center text-[var(--kealex-text-muted)] dark:text-slate-400">Carregando chaves cadastradas…</td></tr>
-                  ) : publicKeys.length === 0 ? (
-                    <tr><td colSpan={3} className="px-4 py-8 text-center text-[var(--kealex-text-muted)] dark:text-slate-400">Nenhuma chave pública cadastrada.</td></tr>
-                  ) : filteredPublicKeys.length === 0 ? (
+                  ) : keyRows.length === 0 ? (
+                    <tr><td colSpan={3} className="px-4 py-8 text-center text-[var(--kealex-text-muted)] dark:text-slate-400">Nenhuma chave ou credencial cadastrada.</td></tr>
+                  ) : filteredKeyRows.length === 0 ? (
                     <tr><td colSpan={3} className="px-4 py-8 text-center text-[var(--kealex-text-muted)] dark:text-slate-400">Nenhuma chave corresponde à busca.</td></tr>
-                  ) : visiblePublicKeys.map((item) => (
-                    <tr key={item.id} className="bg-white dark:bg-[#102238]">
-                      <td className="px-4 py-3 font-semibold text-[var(--kealex-text)] dark:text-[#d2e2f4]">{item.orgao}</td>
-                      <td className="max-w-xl break-all px-4 py-3 font-mono text-xs text-[var(--kealex-text-muted)]">{item.chavePublica}</td>
+                  ) : visibleKeyRows.map((row) => {
+                    const isIa = row.kind === 'ia'
+                    const name = row.kind === 'ia'
+                      ? `${providerLabel(row.item.provider)} · ${row.item.tipo === 'modelo' ? row.item.model : 'Chave de provedor'}`
+                      : row.item.orgao
+                    return (
+                    <tr key={`${row.kind}-${row.item.id}`} className="bg-white dark:bg-[#102238]">
+                      <td className="px-4 py-3">
+                        <span className="block font-semibold text-[var(--kealex-text)] dark:text-[#d2e2f4]">{name}</span>
+                        {row.kind === 'ia' && (
+                          <span className="mt-1 block text-xs text-[var(--kealex-text-muted)]">Credencial de IA · {row.item.is_active ? 'Ativa' : 'Inativa'}</span>
+                        )}
+                      </td>
+                      <td className="max-w-xl break-all px-4 py-3 font-mono text-xs text-[var(--kealex-text-muted)]">{row.kind === 'ia' ? row.item.api_key_masked : row.item.chavePublica}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
-                          <button type="button" onClick={() => openPublicKeyModal(item)} aria-label={`Editar chave de ${item.orgao}`} className="rounded-lg p-2 text-[#087E96] transition-colors hover:bg-[#087E96]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087E96]/40 dark:text-[#4fc3d6] dark:hover:bg-[#087E96]/15">
+                          <button type="button" onClick={() => { if (row.kind === 'ia') openIaKeyModal(row.item); else openPublicKeyModal(row.item) }} aria-label={`Editar ${isIa ? 'credencial' : 'chave'} de ${name}`} className="rounded-lg p-2 text-[#087E96] transition-colors hover:bg-[#087E96]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087E96]/40 dark:text-[#4fc3d6] dark:hover:bg-[#087E96]/15">
                             <Pencil size={16} />
                           </button>
-                          <button type="button" onClick={() => { if (window.confirm(`Remover a chave pública de ${item.orgao}?`)) removePublicKeyMutation.mutate(item.id) }} disabled={removePublicKeyMutation.isPending} aria-label={`Remover chave de ${item.orgao}`} className="rounded-lg p-2 text-[#DC3545] transition-colors hover:bg-[#DC3545]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC3545]/40 disabled:opacity-50 dark:hover:bg-[#DC3545]/15">
+                          <button type="button" onClick={() => {
+                            if (!window.confirm(isIa ? `Remover a credencial de ${name}?` : `Remover a chave pública de ${name}?`)) return
+                            if (row.kind === 'ia') removeIaKeyMutation.mutate(row.item.id)
+                            else removePublicKeyMutation.mutate(row.item.id)
+                          }} disabled={removePublicKeyMutation.isPending || removeIaKeyMutation.isPending} aria-label={`Remover ${isIa ? 'credencial' : 'chave'} de ${name}`} className="rounded-lg p-2 text-[#DC3545] transition-colors hover:bg-[#DC3545]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC3545]/40 disabled:opacity-50 dark:hover:bg-[#DC3545]/15">
                             <Trash2 size={16} />
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
-            {!loadingPublicKeys && filteredPublicKeys.length > 0 && (
+            {!loadingKeys && filteredKeyRows.length > 0 && (
               <div className="mt-4 flex flex-col gap-3 text-sm text-[var(--kealex-text-muted)] sm:flex-row sm:items-center sm:justify-between">
                 <p aria-live="polite">
-                  Exibindo {(currentPublicKeyPage - 1) * publicKeysPerPage + 1}–{Math.min(currentPublicKeyPage * publicKeysPerPage, filteredPublicKeys.length)} de {filteredPublicKeys.length} {filteredPublicKeys.length === 1 ? 'chave' : 'chaves'}
+                  Exibindo {(currentPublicKeyPage - 1) * publicKeysPerPage + 1}–{Math.min(currentPublicKeyPage * publicKeysPerPage, filteredKeyRows.length)} de {filteredKeyRows.length} {filteredKeyRows.length === 1 ? 'chave' : 'chaves'}
                 </p>
                 <nav aria-label="Paginação das chaves públicas" className="flex items-center gap-2">
                   <button
@@ -400,7 +452,7 @@ export function PerfilPage() {
                 <UserRound size={19} />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-[var(--kealex-navy)] dark:text-white">Dados pessoais</h2>
+                <h2 className="text-lg font-bold tracking-tight text-[var(--kealex-text)]">Dados pessoais</h2>
                 <p className="mt-1 text-sm text-[var(--kealex-text-muted)]">Atualize as informações da sua conta.</p>
               </div>
             </div>
@@ -409,28 +461,28 @@ export function PerfilPage() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-[var(--kealex-text)]">Nome</span>
-                  <div className="flex items-center gap-3 rounded-xl bg-slate-100 px-4 py-3 transition-colors focus-within:bg-slate-200 dark:bg-[#0b1e33] dark:focus-within:bg-slate-800">
-                    <UserRound size={16} className="shrink-0 text-slate-600 dark:text-slate-400" />
+                  <div className="flex items-center gap-3 rounded-xl border border-[var(--kealex-input-border)] bg-[var(--kealex-input-bg)] px-4 py-3 transition-colors focus-within:border-[#087E96] focus-within:ring-2 focus-within:ring-[#087E96]/25">
+                    <UserRound size={16} className="shrink-0 text-[var(--kealex-text-muted)]" />
                     <input
                       value={nome}
                       onChange={(event) => setNome(event.target.value)}
                       autoComplete="name"
                       required
-                      className="profile-text-input min-w-0 flex-1 bg-transparent text-sm font-medium text-[var(--kealex-text)] outline-none dark:text-[#e8f0fa]"
+                      className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[var(--kealex-text)] outline-none placeholder:text-[var(--kealex-text-muted)]"
                     />
                   </div>
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-[var(--kealex-text)]">E-mail</span>
-                  <div className="flex items-center gap-3 rounded-xl bg-slate-100 px-4 py-3 transition-colors focus-within:bg-slate-200 dark:bg-[#0b1e33] dark:focus-within:bg-slate-800">
-                    <Mail size={16} className="shrink-0 text-slate-600 dark:text-slate-400" />
+                  <div className="flex items-center gap-3 rounded-xl border border-[var(--kealex-input-border)] bg-[var(--kealex-input-bg)] px-4 py-3 transition-colors focus-within:border-[#087E96] focus-within:ring-2 focus-within:ring-[#087E96]/25">
+                    <Mail size={16} className="shrink-0 text-[var(--kealex-text-muted)]" />
                     <input
                       type="email"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       autoComplete="email"
                       required
-                      className="profile-text-input min-w-0 flex-1 bg-transparent text-sm font-medium text-[var(--kealex-text)] outline-none dark:text-[#e8f0fa]"
+                      className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[var(--kealex-text)] outline-none placeholder:text-[var(--kealex-text-muted)]"
                     />
                   </div>
                 </label>
@@ -464,7 +516,7 @@ export function PerfilPage() {
                 <Building2 size={19} />
               </div>
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-[var(--kealex-navy)] dark:text-white">Dados do tenant</h2>
+                <h2 className="text-lg font-bold tracking-tight text-[var(--kealex-text)]">Dados do tenant</h2>
                 <p className="mt-1 text-sm text-[var(--kealex-text-muted)]">Informações cadastrais vinculadas à conta e à cobrança.</p>
               </div>
             </div>
@@ -498,7 +550,7 @@ export function PerfilPage() {
                   <TenantField label="Estado" value={tenantForm.state} onChange={(value) => updateTenantField('state', value)} />
                   <div>
                     <span className="mb-2 block text-sm font-semibold text-[var(--kealex-text)]">ID do tenant</span>
-                    <p className="rounded-xl bg-[#F5F8FC] px-4 py-3 text-sm text-[var(--kealex-text-muted)] dark:bg-[#0b1e33] dark:text-slate-400" aria-readonly="true">{user?.tenantId ?? '—'}</p>
+                    <p className="rounded-xl border border-[var(--kealex-input-border)] bg-[var(--kealex-input-bg)] px-4 py-3 text-sm text-[var(--kealex-text-muted)]" aria-readonly="true">{user?.tenantId ?? '—'}</p>
                   </div>
                 </div>
 
@@ -586,12 +638,12 @@ export function PerfilPage() {
       </div>
       {publicKeyModalOpen && (
         <Modal
-          title={editingPublicKeyId ? 'Editar chave pública' : 'Adicionar chave'}
-          subtitle={editingPublicKeyId ? 'Informe o órgão e a chave usada na integração.' : 'Escolha o tipo de chave antes de preencher os dados.'}
+          title={editingIaKey ? 'Editar credencial de IA' : editingPublicKeyId ? 'Editar chave pública' : 'Adicionar chave'}
+          subtitle={editingIaKey ? 'Altere o modelo ou informe uma nova chave. Sem nova chave, a atual é mantida.' : editingPublicKeyId ? 'Informe o órgão e a chave usada na integração.' : 'Escolha o tipo de chave antes de preencher os dados.'}
           onClose={closeKeyModal}
           size="lg"
         >
-          {!editingPublicKeyId && (
+          {!editingPublicKeyId && !editingIaKey && (
             <fieldset className="px-5 pt-5">
               <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--kealex-text-muted)]">Tipo de chave</legend>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -607,9 +659,9 @@ export function PerfilPage() {
               </div>
             </fieldset>
           )}
-          {publicKeyKind === 'ia' && !editingPublicKeyId ? (
+          {publicKeyKind === 'ia' ? (
             <div className="p-5">
-              <IaCredentialForm editing={null} onDone={closeKeyModal} />
+              <IaCredentialForm editing={editingIaKey} onDone={closeKeyModal} />
             </div>
           ) : (
           <form onSubmit={(event) => {
@@ -686,7 +738,7 @@ function TenantField({
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="profile-text-input w-full rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-[var(--kealex-text)] outline-none transition-colors focus:bg-slate-200 dark:bg-[#0b1e33] dark:text-[#e8f0fa] dark:focus:bg-slate-800"
+        className="w-full rounded-xl border border-[var(--kealex-input-border)] bg-[var(--kealex-input-bg)] px-4 py-3 text-sm font-medium text-[var(--kealex-text)] outline-none transition-colors placeholder:text-[var(--kealex-text-muted)] focus:border-[#087E96] focus:ring-2 focus:ring-[#087E96]/25"
       />
     </label>
   )
