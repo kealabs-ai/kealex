@@ -76,11 +76,11 @@ export function Sidebar({ collapsed, mobileOpen, onClose, onToggle }: Props) {
           {nav(links)}
           {!isClient && <>
             {!isCollapsed && <p className="kea-nav-section kea-nav-section-separated">ECOSSISTEMA</p>}
-            <NavItem to="/acompanhar-processo" label="Acompanhamento Processual" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />
+            {aiMenuAllowed('/acompanhar-processo') && <NavItem to="/acompanhar-processo" label="Acompanhamento Processual" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />}
             {user?.role === 'advogado' && aiMenuAllowed('/analise-documentos') && <NavItem to="/analise-documentos" label="Análise de Documentos" icon={FileSearch} collapsed={isCollapsed} onNavigate={onClose} />}
             <NavItem to="/kea-store/certidoes" label="Certidões" icon={FileBadge2} collapsed={isCollapsed} onNavigate={onClose} />
             {aiMenuAllowed('/integracao-orgaos') && <NavItem to="/integracao-orgaos" label="Integrações com Órgãos" icon={Landmark} collapsed={isCollapsed} onNavigate={onClose} />}
-            <NavItem to="/kea-store" label="Kea Store" icon={Store} collapsed={isCollapsed} onNavigate={onClose} />
+            {aiMenuAllowed('/kea-store') && <NavItem to="/kea-store" label="Kea Store" icon={Store} collapsed={isCollapsed} onNavigate={onClose} />}
           </>}
           {!isClient && isAdmin && !isCollapsed && <p className="kea-nav-section kea-nav-section-separated">Administração</p>}
           {!isClient && isAdmin && !isCollapsed && <p className="kea-nav-section kea-nav-section-separated">Gestão</p>}

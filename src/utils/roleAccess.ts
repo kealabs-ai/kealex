@@ -26,6 +26,7 @@ export const ROLE_REQUIRED_BY_PATH: Readonly<Record<string, readonly Role[]>> = 
 export const PLAN_CONTROLLED_MENU_PATHS = new Set([
   '/processos', '/documentos', '/contratos', '/calculadoras', '/prazos', '/atividades', '/financeiro', '/cobranca', '/usuarios', '/equipe',
   '/clientes', '/intimacoes', '/audiencias', '/integracao-orgaos', '/ia', '/analise-documentos', '/meus-agents', '/configuracoes/ia',
+  '/acompanhar-processo', '/kea-store',
 ])
 
 export function isRoleAllowed(required: readonly Role[] | undefined, role: Role | null | undefined): boolean {

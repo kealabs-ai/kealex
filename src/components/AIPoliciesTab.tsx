@@ -26,6 +26,7 @@ const menuGroups = [
     items: [
       ['/processos', 'Processos'], ['/documentos', 'Documentos'], ['/contratos', 'Contratos e Assinaturas'],
       ['/prazos', 'Prazos'], ['/calculadoras', 'Calculadoras Jurídicas'], ['/atividades', 'Atividades'],
+      ['/acompanhar-processo', 'Acompanhamento Processual'],
     ],
   },
   {
@@ -41,6 +42,12 @@ const menuGroups = [
     items: [
       ['/ia', 'Kealex AI Hub'], ['/analise-documentos', 'Análise de Documentos'],
       ['/meus-agents', 'Meus Agents'], ['/configuracoes/ia', 'Minhas chaves de IA'],
+    ],
+  },
+  {
+    title: 'Ecossistema',
+    items: [
+      ['/kea-store', 'Kea Store'],
     ],
   },
 ] as const
@@ -122,6 +129,17 @@ export function AIPoliciesTab() {
     }
   }
 
+  const inheritUserMenus = async () => {
+    if (!userId || !userDraft) return
+    try {
+      const saved = await saveUserPolicy.mutateAsync({ userId, policy: { ...userDraft, allowed_menus: null } })
+      setEditedUserPolicy({ userId, policy: saved })
+      success('Módulos do usuário voltaram a herdar do plano.')
+    } catch (saveError) {
+      toastError(getErrorMessage(saveError))
+    }
+  }
+
   const saveSelectedUser = async () => {
     if (!userId || !userDraft) return
     try {
@@ -146,6 +164,9 @@ export function AIPoliciesTab() {
             <p className="mt-1 max-w-3xl text-xs text-slate-500">
               Estas permissões são herdadas por usuários atuais sem exceção e por novos usuários do plano.
               Uma exceção individual substitui somente os campos personalizados.
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+              Plano atual do escritório: {tenantPlan?.plan_label || effectivePolicy?.plan_key || '—'}
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -391,6 +412,16 @@ export function AIPoliciesTab() {
                 </div>
 
                 <section>
+                  {userDraft.allowed_menus !== null && (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
+                      <span>
+                        Este usuário tem módulos personalizados e não recebe as mudanças de módulos do plano.
+                      </span>
+                      <Button variant="secondary" size="sm" loading={saveUserPolicy.isPending} onClick={() => void inheritUserMenus()}>
+                        Voltar a herdar do plano
+                      </Button>
+                    </div>
+                  )}
                   <label className="mb-2 flex items-center gap-2 text-sm font-medium">
                     <input
                       type="checkbox"

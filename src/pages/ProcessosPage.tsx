@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, Briefcase, Search, FileText, Download, CircleCheck, Archive, CircleX, FolderOpen } from 'lucide-react'
+import { Plus, Pencil, Trash2, Briefcase, Search, FileText, Download, CircleCheck, Archive, CircleX, FolderOpen, Upload, X } from 'lucide-react'
 import { useProcessos, useCreateProcesso, useUpdateProcesso, useDeleteProcesso, useAvancarFase } from '../hooks/useProcessos'
 import { useCreateCliente, useUpdateCliente } from '../hooks/useClientes'
 import { ProcessoTimeline } from '../components/ProcessoTimeline'
@@ -19,7 +19,9 @@ import { useAuth } from '../context/useAuth'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
 import { useToast } from '../components/Toast'
 import { gerarGuiaTJMG } from '../utils/guiaGenerator'
-import { gerarDocumentoWord } from '../utils/documentGenerator'
+import { LOGO_MAX_BYTES, LOGO_TIPOS_ACEITOS, lerArquivoComoDataUrl, lerLogoGuia, removerLogoGuia, salvarLogoGuia } from '../utils/guiaLogoStorage'
+import { gerarDocumentoWord, type DadosEscritorioDocumento } from '../utils/documentGenerator'
+import { escritoriosApi } from '../api/escritorios'
 import { documentosApi } from '../api/documentos'
 import { usuariosApi } from '../api/usuarios'
 import { processosApi, type ProcessoClienteInput, type ProcessoClienteVinculado, type ProcessoParte, type ProcessoParteInput } from '../api/processos'
@@ -33,7 +35,7 @@ type FormData = {
   clienteId: string; vara: string; tribunal: string
   status?: StatusProcesso
 }
-type GuiaFormData = { tipo: 'custas' | 'honorarios' | 'deposito' | 'multa' | 'outro'; valor: string; vencimento: string; descricao: string }
+type GuiaFormData = { tipo: 'custas' | 'honorarios' | 'deposito' | 'multa' | 'outro'; valor: string; vencimento: string; descricao: string; codigoBarras: string }
 
 const PROCESS_STEPS = [
   { title: 'Dados do processo', description: 'Identificação, tribunal e fase inicial.' },
@@ -110,6 +112,8 @@ export function ProcessosPage() {
   const [activeStep, setActiveStep] = useState(0)
   const [clientLinksLoading, setClientLinksLoading] = useState(false)
   const [guiaOpen, setGuiaOpen] = useState(false)
+  const [logoGuia, setLogoGuia] = useState<string | null>(() => lerLogoGuia())
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [exportingProcessId, setExportingProcessId] = useState<string | null>(null)
   const [selectedProcesso, setSelectedProcesso] = useState<Processo | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Processo | null>(null)
@@ -324,9 +328,30 @@ export function ProcessosPage() {
       tipo: 'custas',
       valor: '',
       vencimento: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-      descricao: `Guia de pagamento - Processo ${p.numero}`
+      descricao: `Guia de pagamento - Processo ${p.numero}`,
+      codigoBarras: '',
     })
     setGuiaOpen(true)
+  }
+
+  // Nome, OAB, endereço e contatos do escritório para o cabeçalho do Word.
+  // Sem vínculo com escritório, usa o nome e a OAB do próprio usuário.
+  const dadosEscritorioDocumento = async (): Promise<DadosEscritorioDocumento> => {
+    const base: DadosEscritorioDocumento = { nome: user?.nome, oab: user?.oab }
+    if (!user?.escritorioId) return base
+    try {
+      const escritorio = await escritoriosApi.get(user.escritorioId, user.accessToken)
+      return {
+        nome: escritorio.nome || user.escritorioNome || base.nome,
+        oab: user.oab,
+        cnpj: escritorio.cnpj,
+        endereco: escritorio.endereco,
+        telefone: escritorio.telefone,
+        email: escritorio.email,
+      }
+    } catch {
+      return { ...base, nome: user.escritorioNome || base.nome }
+    }
   }
 
   const exportarProcessoWord = async (processo: Processo) => {
@@ -393,7 +418,7 @@ export function ProcessosPage() {
         ...(documentos.length ? documentos.map((documento, index) => `- ${index + 1}. ${documento.nome} — tipo: ${documento.tipo}; status: ${documento.status}; arquivo: ${documento.urlArquivo}`) : [linha('Documentos', 'Nenhum documento anexado')]),
         ...(pendencias.length ? ['', '## Dados não carregados', `- Não foi possível consultar: ${pendencias.join(', ')}. O arquivo contém os demais dados disponíveis.`] : []),
       ].join('\n')
-      await gerarDocumentoWord({ titulo: `Dados do Processo — ${processo.numero}`, conteudo, autor: 'Kealex' })
+      await gerarDocumentoWord({ titulo: `Dados do Processo — ${processo.numero}`, conteudo, autor: 'Kealex', logoDataUrl: lerLogoGuia() ?? undefined, escritorio: await dadosEscritorioDocumento() })
       if (pendencias.length) success('Documento gerado. Alguns dados relacionados não puderam ser carregados.')
       else success('Documento Word do processo gerado com sucesso!')
     } catch {
@@ -405,9 +430,30 @@ export function ProcessosPage() {
 
   const closeGuia = () => setGuiaOpen(false)
 
+  const handleLogoGuia = async (event: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = event.target.files?.[0]
+    event.target.value = ''
+    if (!arquivo) return
+    if (!LOGO_TIPOS_ACEITOS.includes(arquivo.type)) { toastError('Envie a logo em PNG ou JPEG.'); return }
+    if (arquivo.size > LOGO_MAX_BYTES) { toastError('A logo deve ter até 300 KB.'); return }
+    try {
+      const dataUrl = await lerArquivoComoDataUrl(arquivo)
+      salvarLogoGuia(dataUrl)
+      setLogoGuia(dataUrl)
+    } catch {
+      toastError('Não foi possível carregar a logo.')
+    }
+  }
+  const removeLogoGuia = () => { removerLogoGuia(); setLogoGuia(null) }
+
   const onSubmitGuia = async (data: GuiaFormData) => {
     if (!selectedProcesso) return
-    
+    const codigoInformado = data.codigoBarras.replace(/\D/g, '')
+    if (data.codigoBarras.trim() && ![44, 47, 48].includes(codigoInformado.length)) {
+      toastError('O código de barras oficial deve ter 44, 47 ou 48 dígitos numéricos.')
+      return
+    }
+
     try {
       await gerarGuiaTJMG({
         numeroProcesso: selectedProcesso.numero,
@@ -418,7 +464,9 @@ export function ProcessosPage() {
         tipo: data.tipo,
         valor: parseFloat(data.valor),
         vencimento: data.vencimento,
-        descricao: data.descricao
+        descricao: data.descricao,
+        codigoBarras: codigoInformado || undefined,
+        logoDataUrl: logoGuia ?? undefined,
       })
       success('Guia gerada e baixada com sucesso!')
       closeGuia()
@@ -510,7 +558,12 @@ export function ProcessosPage() {
         <PageBanner
           title="Processos & Fases"
           description={isCliente ? 'Acompanhe seus processos jurídicos e consulte suas fases.' : 'Gerencie seus processos com uma esteira de fases interativa e acompanhe prazos, movimentações e documentos em um só lugar.'}
-          action={!isCliente && <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Processo</Button>}
+          action={!isCliente && <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" icon={<Upload size={15} />} onClick={() => logoInputRef.current?.click()} title="Logotipo usado no cabeçalho dos documentos Word e nas guias de pagamento">{logoGuia ? 'Trocar logotipo' : 'Enviar logotipo'}</Button>
+            {logoGuia && <img src={logoGuia} alt="Logotipo do escritório" className="h-8 w-auto max-w-[120px] object-contain" />}
+            <input ref={logoInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={handleLogoGuia} aria-label="Enviar logotipo do escritório" />
+            <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Processo</Button>
+          </div>}
         />
         <div className="kea-process-stats">
           {stats.map((stat) => (
@@ -914,6 +967,33 @@ export function ProcessosPage() {
               {...registerGuia('descricao')}
             />
 
+            <Input
+              label="Código de barras oficial (opcional)"
+              placeholder="44 a 48 dígitos informados pelo banco ou tribunal"
+              inputMode="numeric"
+              {...registerGuia('codigoBarras')}
+            />
+            <p className="text-xs -mt-2" style={{ color: 'var(--kealex-text-muted)' }}>
+              Sem o código oficial, o PDF traz um código gerado pelo sistema, para conferência interna.
+            </p>
+
+            <div className="space-y-2">
+              <p className="text-sm font-semibold" style={{ color: 'var(--kealex-text)' }}>Logotipo da advocacia (opcional)</p>
+              {logoGuia ? (
+                <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ borderColor: 'var(--kealex-border)' }}>
+                  <img src={logoGuia} alt="Logotipo da advocacia" className="h-12 w-auto max-w-[160px] object-contain" />
+                  <p className="flex-1 text-xs" style={{ color: 'var(--kealex-text-muted)' }}>Usado no cabeçalho do PDF. Fica salvo neste navegador.</p>
+                  <button type="button" onClick={removeLogoGuia} className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"><X size={14} />Remover</button>
+                </div>
+              ) : (
+                <label className="flex items-center gap-2 p-3 rounded-xl border border-dashed cursor-pointer text-xs" style={{ borderColor: 'var(--kealex-border)', color: 'var(--kealex-text-muted)' }}>
+                  <Upload size={16} />
+                  <span>Enviar logotipo em PNG ou JPEG (até 300 KB)</span>
+                  <input type="file" accept="image/png,image/jpeg" className="sr-only" onChange={handleLogoGuia} aria-label="Enviar logotipo da advocacia" />
+                </label>
+              )}
+            </div>
+
             <div
               className="p-4 rounded-xl border"
               style={{
@@ -922,7 +1002,7 @@ export function ProcessosPage() {
               }}
             >
               <p className="text-xs" style={{ color: 'var(--kealex-text)' }}>
-                💡 A guia será gerada em formato PDF com código de barras para pagamento bancário e símbolo da justiça federal.
+                A guia é gerada em PDF com as informações do pagamento, o código de barras e o logotipo da advocacia (se enviado).
               </p>
             </div>
 
