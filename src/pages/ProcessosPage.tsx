@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Pencil, Trash2, Briefcase, Search, FileText, Download, CircleCheck, Archive, CircleX, FolderOpen } from 'lucide-react'
+import { Plus, Pencil, Trash2, Briefcase, Search, FileText, Download, CircleCheck, Archive, CircleX, FolderOpen, Upload, X } from 'lucide-react'
 import { useProcessos, useCreateProcesso, useUpdateProcesso, useDeleteProcesso, useAvancarFase } from '../hooks/useProcessos'
 import { useCreateCliente, useUpdateCliente } from '../hooks/useClientes'
 import { ProcessoTimeline } from '../components/ProcessoTimeline'
@@ -19,20 +19,23 @@ import { useAuth } from '../context/useAuth'
 import { safeApiErrorMessage } from '../utils/safeApiErrorMessage'
 import { useToast } from '../components/Toast'
 import { gerarGuiaTJMG } from '../utils/guiaGenerator'
-import { gerarDocumentoWord } from '../utils/documentGenerator'
+import { LOGO_MAX_BYTES, LOGO_TIPOS_ACEITOS, lerArquivoComoDataUrl, lerLogoGuia, removerLogoGuia, salvarLogoGuia } from '../utils/guiaLogoStorage'
+import { gerarDocumentoWord, type DadosEscritorioDocumento } from '../utils/documentGenerator'
+import { escritoriosApi } from '../api/escritorios'
 import { documentosApi } from '../api/documentos'
 import { usuariosApi } from '../api/usuarios'
 import { processosApi, type ProcessoClienteInput, type ProcessoClienteVinculado, type ProcessoParte, type ProcessoParteInput } from '../api/processos'
 import { clientesApi } from '../api/clientes'
 import type { Processo, StatusProcesso } from '../types'
 import type { Cliente } from '../types'
+import { datajudProcessos, formatDatajudDate } from '../utils/datajud'
 
 type FormData = {
   numero: string; titulo: string; descricao: string
   clienteId: string; vara: string; tribunal: string
   status?: StatusProcesso
 }
-type GuiaFormData = { tipo: 'custas' | 'honorarios' | 'deposito' | 'multa' | 'outro'; valor: string; vencimento: string; descricao: string }
+type GuiaFormData = { tipo: 'custas' | 'honorarios' | 'deposito' | 'multa' | 'outro'; valor: string; vencimento: string; descricao: string; codigoBarras: string }
 
 const PROCESS_STEPS = [
   { title: 'Dados do processo', description: 'Identificação, tribunal e fase inicial.' },
@@ -109,6 +112,8 @@ export function ProcessosPage() {
   const [activeStep, setActiveStep] = useState(0)
   const [clientLinksLoading, setClientLinksLoading] = useState(false)
   const [guiaOpen, setGuiaOpen] = useState(false)
+  const [logoGuia, setLogoGuia] = useState<string | null>(() => lerLogoGuia())
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [exportingProcessId, setExportingProcessId] = useState<string | null>(null)
   const [selectedProcesso, setSelectedProcesso] = useState<Processo | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Processo | null>(null)
@@ -292,7 +297,8 @@ export function ProcessosPage() {
       try {
         const response = await usuariosApi.consultarProcessoDataJud({ tribunal, numeroProcesso: numero })
         if (String(getValues('numero') ?? '').replace(/\D/g, '') !== numero) return
-        const processo = response?.hits?.hits?.[0]?._source
+        // Um mesmo número pode ter mais de um grau; o cadastro usa o primeiro retornado.
+        const processo = datajudProcessos(response)[0]
         if (!processo) {
           setConsultaStatus('Nenhum processo encontrado para esse número. Você pode preencher os dados manualmente.')
           return
@@ -300,7 +306,7 @@ export function ProcessosPage() {
         const assuntos = Array.isArray(processo.assuntos)
           ? processo.assuntos.map((assunto) => assunto.nome).filter((nome): nome is string => Boolean(nome))
           : []
-        const descricao = [assuntos.length ? `Assuntos: ${assuntos.join(', ')}` : '', processo.dataAjuizamento ? `Data de ajuizamento: ${new Date(processo.dataAjuizamento).toLocaleDateString('pt-BR')}` : ''].filter(Boolean).join('\n')
+        const descricao = [assuntos.length ? `Assuntos: ${assuntos.join(', ')}` : '', processo.dataAjuizamento ? `Data de ajuizamento: ${formatDatajudDate(processo.dataAjuizamento)}` : ''].filter(Boolean).join('\n')
         const preencheSeVazio = (campo: 'titulo' | 'vara' | 'tribunal' | 'descricao', valor?: string) => {
           if (valor && !String(getValues(campo) ?? '').trim()) setValue(campo, valor, { shouldDirty: false })
         }
@@ -322,9 +328,30 @@ export function ProcessosPage() {
       tipo: 'custas',
       valor: '',
       vencimento: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-      descricao: `Guia de pagamento - Processo ${p.numero}`
+      descricao: `Guia de pagamento - Processo ${p.numero}`,
+      codigoBarras: '',
     })
     setGuiaOpen(true)
+  }
+
+  // Nome, OAB, endereço e contatos do escritório para o cabeçalho do Word.
+  // Sem vínculo com escritório, usa o nome e a OAB do próprio usuário.
+  const dadosEscritorioDocumento = async (): Promise<DadosEscritorioDocumento> => {
+    const base: DadosEscritorioDocumento = { nome: user?.nome, oab: user?.oab }
+    if (!user?.escritorioId) return base
+    try {
+      const escritorio = await escritoriosApi.get(user.escritorioId, user.accessToken)
+      return {
+        nome: escritorio.nome || user.escritorioNome || base.nome,
+        oab: user.oab,
+        cnpj: escritorio.cnpj,
+        endereco: escritorio.endereco,
+        telefone: escritorio.telefone,
+        email: escritorio.email,
+      }
+    } catch {
+      return { ...base, nome: user.escritorioNome || base.nome }
+    }
   }
 
   const exportarProcessoWord = async (processo: Processo) => {
@@ -391,7 +418,7 @@ export function ProcessosPage() {
         ...(documentos.length ? documentos.map((documento, index) => `- ${index + 1}. ${documento.nome} — tipo: ${documento.tipo}; status: ${documento.status}; arquivo: ${documento.urlArquivo}`) : [linha('Documentos', 'Nenhum documento anexado')]),
         ...(pendencias.length ? ['', '## Dados não carregados', `- Não foi possível consultar: ${pendencias.join(', ')}. O arquivo contém os demais dados disponíveis.`] : []),
       ].join('\n')
-      await gerarDocumentoWord({ titulo: `Dados do Processo — ${processo.numero}`, conteudo, autor: 'Kealex' })
+      await gerarDocumentoWord({ titulo: `Dados do Processo — ${processo.numero}`, conteudo, autor: 'Kealex', logoDataUrl: lerLogoGuia() ?? undefined, escritorio: await dadosEscritorioDocumento() })
       if (pendencias.length) success('Documento gerado. Alguns dados relacionados não puderam ser carregados.')
       else success('Documento Word do processo gerado com sucesso!')
     } catch {
@@ -403,9 +430,30 @@ export function ProcessosPage() {
 
   const closeGuia = () => setGuiaOpen(false)
 
+  const handleLogoGuia = async (event: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = event.target.files?.[0]
+    event.target.value = ''
+    if (!arquivo) return
+    if (!LOGO_TIPOS_ACEITOS.includes(arquivo.type)) { toastError('Envie a logo em PNG ou JPEG.'); return }
+    if (arquivo.size > LOGO_MAX_BYTES) { toastError('A logo deve ter até 300 KB.'); return }
+    try {
+      const dataUrl = await lerArquivoComoDataUrl(arquivo)
+      salvarLogoGuia(dataUrl)
+      setLogoGuia(dataUrl)
+    } catch {
+      toastError('Não foi possível carregar a logo.')
+    }
+  }
+  const removeLogoGuia = () => { removerLogoGuia(); setLogoGuia(null) }
+
   const onSubmitGuia = async (data: GuiaFormData) => {
     if (!selectedProcesso) return
-    
+    const codigoInformado = data.codigoBarras.replace(/\D/g, '')
+    if (data.codigoBarras.trim() && ![44, 47, 48].includes(codigoInformado.length)) {
+      toastError('O código de barras oficial deve ter 44, 47 ou 48 dígitos numéricos.')
+      return
+    }
+
     try {
       await gerarGuiaTJMG({
         numeroProcesso: selectedProcesso.numero,
@@ -416,7 +464,9 @@ export function ProcessosPage() {
         tipo: data.tipo,
         valor: parseFloat(data.valor),
         vencimento: data.vencimento,
-        descricao: data.descricao
+        descricao: data.descricao,
+        codigoBarras: codigoInformado || undefined,
+        logoDataUrl: logoGuia ?? undefined,
       })
       success('Guia gerada e baixada com sucesso!')
       closeGuia()
@@ -426,6 +476,8 @@ export function ProcessosPage() {
   }
 
   const onSubmit = (data: FormData) => {
+    // Salvar só vale na última etapa; em etapas anteriores o envio é ignorado.
+    if (activeStep < PROCESS_STEPS.length - 1) return
     const links: ProcessoClienteInput[] = selectedProcessClients.map((client) => ({
       clienteId: client.id, proceduralRole: client.proceduralRole, proceduralPole: client.proceduralPole ?? undefined,
       isPrimary: client.isPrimary, notes: client.notes ?? undefined,
@@ -506,7 +558,12 @@ export function ProcessosPage() {
         <PageBanner
           title="Processos & Fases"
           description={isCliente ? 'Acompanhe seus processos jurídicos e consulte suas fases.' : 'Gerencie seus processos com uma esteira de fases interativa e acompanhe prazos, movimentações e documentos em um só lugar.'}
-          action={!isCliente && <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Processo</Button>}
+          action={!isCliente && <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" icon={<Upload size={15} />} onClick={() => logoInputRef.current?.click()} title="Logotipo usado no cabeçalho dos documentos Word e nas guias de pagamento">{logoGuia ? 'Trocar logotipo' : 'Enviar logotipo'}</Button>
+            {logoGuia && <img src={logoGuia} alt="Logotipo do escritório" className="h-8 w-auto max-w-[120px] object-contain" />}
+            <input ref={logoInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={handleLogoGuia} aria-label="Enviar logotipo do escritório" />
+            <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Processo</Button>
+          </div>}
         />
         <div className="kea-process-stats">
           {stats.map((stat) => (
@@ -665,13 +722,23 @@ export function ProcessosPage() {
               <div className="flex gap-2">
                 {activeStep > 0 && <Button variant="secondary" type="button" onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Voltar</Button>}
                 {activeStep < PROCESS_STEPS.length - 1
-                  ? <Button type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
-                  : <Button type="submit" form="processo-form" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
+                  // key distinta impede o React de reaproveitar o mesmo botão: o clique em Continuar não pode virar envio ao trocar para Salvar.
+                  ? <Button key="proximo" type="button" loading={activeStep === 1 && clientLinksLoading} onClick={() => void goToNextStep()}>Continuar</Button>
+                  : <Button key="salvar" type="submit" form="processo-form" loading={create.isPending || update.isPending}>Salvar Processo</Button>}
               </div>
             </div>
           }
         >
-          <form id="processo-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            id="processo-form"
+            onSubmit={handleSubmit(onSubmit)}
+            onKeyDown={(event) => {
+              // Enter em campos comuns não pode enviar o formulário: o processo só é salvo pelo botão "Salvar Processo".
+              const tag = (event.target as HTMLElement).tagName
+              if (event.key === 'Enter' && tag !== 'TEXTAREA' && tag !== 'BUTTON') event.preventDefault()
+            }}
+            className="space-y-4"
+          >
             <nav aria-label="Etapas do processo" className="grid grid-cols-4 gap-2">
               {PROCESS_STEPS.map((step, index) => <button key={step.title} type="button" disabled={index > activeStep} onClick={() => setActiveStep(index)} className={`rounded-lg px-2 py-2 text-left text-xs transition-colors ${index === activeStep ? 'bg-indigo-600 text-white' : index < activeStep ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : 'bg-slate-100 text-slate-400 dark:bg-slate-700'}`}>
                 <span className="block font-semibold">{index + 1}. {step.title}</span>
@@ -799,8 +866,10 @@ export function ProcessosPage() {
                   onChange={(e) => setNovaFase(e.target.value)}
                   placeholder="Ex: Distribuição, Citação..."
                   className="flex-1 px-3 py-2 text-sm bg-transparent border border-slate-200 dark:border-indigo-950/60 rounded-lg focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 transition-all text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' && novaFase.trim()) {
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    if (novaFase.trim()) {
                       setCustomFases([...customFases, novaFase.trim()])
                       setNovaFase('')
                     }
@@ -856,10 +925,16 @@ export function ProcessosPage() {
           onClose={closeGuia}
         >
           <form onSubmit={handleSubmitGuia(onSubmitGuia)} className="space-y-4">
-            <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-500/20 rounded-xl">
-              <p className="text-sm font-semibold text-indigo-900 dark:text-indigo-300 mb-1">Processo Selecionado</p>
-              <p className="text-xs text-indigo-700 dark:text-indigo-400 font-mono">{selectedProcesso.numero}</p>
-              <p className="text-xs text-indigo-700 dark:text-indigo-400">{selectedProcesso.titulo}</p>
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                background: 'color-mix(in srgb, var(--kealex-primary) 8%, var(--kealex-surface))',
+                borderColor: 'color-mix(in srgb, var(--kealex-primary) 25%, var(--kealex-border))',
+              }}
+            >
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--kealex-primary)' }}>Processo Selecionado</p>
+              <p className="text-xs font-mono" style={{ color: 'var(--kealex-text)' }}>{selectedProcesso.numero}</p>
+              <p className="text-xs" style={{ color: 'var(--kealex-text-muted)' }}>{selectedProcesso.titulo}</p>
             </div>
 
             <Select label="Tipo de Guia" {...registerGuia('tipo')}>
@@ -892,13 +967,46 @@ export function ProcessosPage() {
               {...registerGuia('descricao')}
             />
 
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/20 rounded-xl">
-              <p className="text-xs text-amber-800 dark:text-amber-300">
-                💡 A guia será gerada em formato PDF com código de barras para pagamento bancário e símbolo da justiça federal.
+            <Input
+              label="Código de barras oficial (opcional)"
+              placeholder="44 a 48 dígitos informados pelo banco ou tribunal"
+              inputMode="numeric"
+              {...registerGuia('codigoBarras')}
+            />
+            <p className="text-xs -mt-2" style={{ color: 'var(--kealex-text-muted)' }}>
+              Sem o código oficial, o PDF traz um código gerado pelo sistema, para conferência interna.
+            </p>
+
+            <div className="space-y-2">
+              <p className="text-sm font-semibold" style={{ color: 'var(--kealex-text)' }}>Logotipo da advocacia (opcional)</p>
+              {logoGuia ? (
+                <div className="flex items-center gap-3 p-3 rounded-xl border" style={{ borderColor: 'var(--kealex-border)' }}>
+                  <img src={logoGuia} alt="Logotipo da advocacia" className="h-12 w-auto max-w-[160px] object-contain" />
+                  <p className="flex-1 text-xs" style={{ color: 'var(--kealex-text-muted)' }}>Usado no cabeçalho do PDF. Fica salvo neste navegador.</p>
+                  <button type="button" onClick={removeLogoGuia} className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"><X size={14} />Remover</button>
+                </div>
+              ) : (
+                <label className="flex items-center gap-2 p-3 rounded-xl border border-dashed cursor-pointer text-xs" style={{ borderColor: 'var(--kealex-border)', color: 'var(--kealex-text-muted)' }}>
+                  <Upload size={16} />
+                  <span>Enviar logotipo em PNG ou JPEG (até 300 KB)</span>
+                  <input type="file" accept="image/png,image/jpeg" className="sr-only" onChange={handleLogoGuia} aria-label="Enviar logotipo da advocacia" />
+                </label>
+              )}
+            </div>
+
+            <div
+              className="p-4 rounded-xl border"
+              style={{
+                background: 'color-mix(in srgb, var(--kealex-warning) 10%, var(--kealex-surface))',
+                borderColor: 'color-mix(in srgb, var(--kealex-warning) 30%, var(--kealex-border))',
+              }}
+            >
+              <p className="text-xs" style={{ color: 'var(--kealex-text)' }}>
+                A guia é gerada em PDF com as informações do pagamento, o código de barras e o logotipo da advocacia (se enviado).
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-indigo-950/40">
+            <div className="flex justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--kealex-border)' }}>
               <Button variant="secondary" type="button" onClick={closeGuia}>Cancelar</Button>
               <Button type="submit" icon={<Download size={15} />}>Gerar e Baixar Guia</Button>
             </div>

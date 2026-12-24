@@ -1,14 +1,10 @@
 import { api } from './client'
 import type { Usuario, Role } from '../types'
 
-export type DataJudProcessSource = {
-  assuntos?: Array<{ nome?: string }>
-  dataAjuizamento?: string
-  classe?: { nome?: string }
-  orgaoJulgador?: { nome?: string }
-  tribunal?: string
-}
-export type DataJudLookupResponse = { hits?: { hits?: Array<{ _source?: DataJudProcessSource }> } }
+import type { DatajudProcess, DatajudResponse } from '../utils/datajud'
+
+export type DataJudProcessSource = DatajudProcess
+export type DataJudLookupResponse = DatajudResponse
 
 export const usuariosApi = {
   list: (role?: Role) =>
@@ -46,8 +42,9 @@ export const usuariosApi = {
   listarChavesPublicas: () =>
     api.get<ChavePublicaIntegracao[]>('/v1/lex/usuarios/chaves-publicas').then((r) => r.data),
 
+  // A API pública do DataJud pode demorar até ~1 minuto. O timeout precisa ser maior que o do backend (60 s) e o do gateway (100 s).
   consultarProcessoDataJud: (data: { tribunal: string; numeroProcesso: string }) =>
-    api.post<DataJudLookupResponse>('/v1/lex/usuarios/consultas/datajud', data).then((r) => r.data),
+    api.post<DataJudLookupResponse>('/v1/lex/usuarios/consultas/datajud', data, { timeout: 100_000 }).then((r) => r.data),
 
   salvarChavePublica: (data: { orgao: string; chavePublica: string }) =>
     api.post<ChavePublicaIntegracao>('/v1/lex/usuarios/chaves-publicas', data).then((r) => r.data),

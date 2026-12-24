@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast'
 import { AnalysisInstructionPanel } from '../components/analise-documentos/AnalysisInstructionPanel'
 import { AnalysisResultPanel, type AnalysisRun, type ResultTab } from '../components/analise-documentos/AnalysisResultPanel'
 import { DocumentListPanel } from '../components/analise-documentos/DocumentListPanel'
-import { PROVIDER_LABELS, QUICK_ACTIONS, errorMessage } from '../components/analise-documentos/constants'
+import { ANALYSIS_QUESTION_MAX_CHARS, PROVIDER_LABELS, QUICK_ACTIONS, errorMessage } from '../components/analise-documentos/constants'
 import { useChatModelSelection } from '../hooks/useChatModelSelection'
 import { useDocumentTexts, EXTRACTED_TEXT_QUERY_KEY } from '../hooks/useDocumentTexts'
 import { LOCAL_DOCUMENTS_QUERY_KEY, useLocalDocuments } from '../hooks/useLocalDocuments'
@@ -86,7 +86,7 @@ export function AnaliseDocumentosPage() {
   const resultStatus = analysisMutation.isPending ? 'pending' : analysisMutation.isError ? 'error' : result ? 'success' : 'idle'
   // A extração local serve apenas para pré-visualização e citações: o backend extrai o texto
   // (inclusive com OCR) de forma independente, portanto ela não bloqueia a análise.
-  const canAnalyze = selectedDocuments.length > 0 && llmReady && instruction.trim().length > 0
+  const canAnalyze = selectedDocuments.length > 0 && llmReady && instruction.trim().length > 0 && instruction.length <= ANALYSIS_QUESTION_MAX_CHARS
     && !analysisMutation.isPending
 
   const analysisHint = selectedDocuments.length === 0

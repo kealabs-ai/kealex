@@ -15,6 +15,7 @@ import { PageBanner } from '../components/PageBanner'
 import { useAuth } from '../context/useAuth'
 import { useToast } from '../components/Toast'
 import { documentosApi } from '../api/documentos'
+import { gerarTemplatePecaJuridica } from '../utils/templatePecaJuridica'
 import { canReplayUploadAfterListFailure, documentUploadFailureMessage, documentUploadRecoveryId, validateDocumentUpload } from '../utils/documentUploadValidation'
 import { saveAs } from 'file-saver'
 import type { Documento, StatusDocumento, TipoDocumento } from '../types'
@@ -300,7 +301,10 @@ export function DocumentosPage() {
         <PageBanner
           title="Documentos"
           description={isCliente ? "Acesse os documentos dos seus processos." : "Organize e acompanhe os documentos processuais do escritório."}
-          action={!isCliente && <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Documento</Button>}
+          action={!isCliente && <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" icon={<Download size={15} />} onClick={() => void gerarTemplatePecaJuridica().catch(() => toastError('Não foi possível gerar o template.'))} title="Baixar template .docx com manual de preenchimento para peças e modelos jurídicos">Baixar template</Button>
+            <Button icon={<Plus size={15} />} onClick={openCreate}>Novo Documento</Button>
+          </div>}
         />
         {uploadRecoveryId && (
           <section role="alert" className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between">

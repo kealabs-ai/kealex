@@ -1,3 +1,6 @@
+// Mesmo limite validado no backend (svc-documentos: MAX_QUESTION_CHARS).
+export const ANALYSIS_QUESTION_MAX_CHARS = 12000
+
 export const QUICK_ACTIONS = [
   { label: 'Resumir documento', prompt: 'Faça um resumo estruturado do documento, destacando objetivo, partes, pontos principais e conclusão. Cite as referências documentais que conseguir localizar.' },
   { label: 'Identificar riscos', prompt: 'Analise os documentos anexados e destaque possíveis riscos, ambiguidades e pontos que merecem revisão. Separe fatos do documento de interpretações e cite as referências disponíveis.' },

@@ -24,7 +24,13 @@ export const api = axios.create({
   timeout: 30000 // 30 segundos
 })
 
-const sessionApi = axios.create({ baseURL, timeout: 30_000, withCredentials: true })
+// X-Kealex-Client: exigido pelo svc-auth em refresh/logout/activity (defesa contra CSRF, junto com a checagem de Origin).
+const sessionApi = axios.create({
+  baseURL,
+  timeout: 30_000,
+  withCredentials: true,
+  headers: { 'X-Kealex-Client': 'web' },
+})
 
 export function refreshSession(): Promise<AuthUser | null> {
   if (!refreshSessionPromise) {

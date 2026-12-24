@@ -14,6 +14,8 @@
   --kealex-text: #102a4c;
   --kealex-text-muted: #64748b;
   --kealex-border: #e2e8f0;
+  --kealex-input-bg: #f4f7fb;
+  --kealex-input-border: #78899a;
   --kealex-radius-sm: 8px;
   --kealex-radius-md: 12px;
   --kealex-radius-lg: 16px;
@@ -30,6 +32,8 @@
   --kealex-text: #e8f0fa;
   --kealex-text-muted: #9aacc2;
   --kealex-border: rgba(190, 210, 235, .13);
+  --kealex-input-bg: #07172a;
+  --kealex-input-border: #778ca1;
 }
 
 .kea-app-shell { --kealex-navy: #061e3c; --kealex-navy-light: #102a4c; --kealex-primary: #075de8; --kealex-primary-hover: #064fc4; --kealex-teal: #00d3b4; --kealex-success: #10b981; --kealex-warning: #ff941a; --kealex-danger: #ef3340; --kealex-background: #f4f7fb; --kealex-surface: #fff; --kealex-text: #102a4c; --kealex-text-muted: #64748b; --kealex-border: #e2e8f0; --kealex-radius-sm: 8px; --kealex-radius-md: 12px; --kealex-radius-lg: 16px; --kealex-sidebar-width: 288px; --kealex-sidebar-collapsed: 76px; --kealex-header-height: 74px; --kealex-shadow-card: 0 4px 18px rgba(6,30,60,.06); --kealex-font: Inter, Arial, sans-serif; display: flex; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: var(--kealex-background); color: var(--kealex-text); font-family: var(--kealex-font); }

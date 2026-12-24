@@ -8,7 +8,7 @@ const SAFE_EVENTS = new Set([
   'ui.render_failed',
 ])
 
-const SAFE_METRICS = new Set(['messageCount'])
+const SAFE_METRICS = new Set(['messageCount', 'status'])
 
 type SafeEvent =
   | 'ai.request'
@@ -19,7 +19,7 @@ type SafeEvent =
   | 'process.phase_advance_mutation_failed'
   | 'ui.render_failed'
 
-type SafeMetrics = { messageCount?: number }
+type SafeMetrics = { messageCount?: number; status?: number }
 
 function write(level: 'log' | 'warn' | 'error', event: SafeEvent, metrics?: SafeMetrics): void {
   if (!SAFE_EVENTS.has(event)) return
@@ -37,5 +37,5 @@ function write(level: 'log' | 'warn' | 'error', event: SafeEvent, metrics?: Safe
 export const logger = {
   info: (event: SafeEvent, metrics?: SafeMetrics) => write('log', event, metrics),
   warn: (event: SafeEvent, metrics?: SafeMetrics) => write('warn', event, metrics),
-  error: (event: SafeEvent) => write('error', event),
+  error: (event: SafeEvent, metrics?: SafeMetrics) => write('error', event, metrics),
 }

@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Send, Sparkles, RotateCcw, Copy, Check, Bot, Lightbulb, ChevronRight, AlertCircle, Download, Edit3, Paperclip, X } from 'lucide-react'
-import { sendMessage, type ChatMessage } from '../api/ai'
+import { sendMessage, CHAT_MESSAGE_MAX_CHARS, type ChatMessage } from '../api/ai'
+import { AiWaitingIndicator } from '../components/AiWaitingIndicator'
 import { MarkdownRenderer } from '../components/MarkdownRenderer'
 import { aiChatErrorMessage } from '../utils/aiChatErrorMessage'
 import { useAuth } from '../context/useAuth'
@@ -99,6 +100,12 @@ export function IAPage() {
     const requestFiles = selectedFiles
     const content = (text ?? input).trim() || (requestFiles.length ? 'Analise os arquivos anexados e apresente os principais pontos, fatos e pendências de revisão.' : '')
     if (!content || streaming || !hasConfig) return
+
+    // Texto longo: recusa antes de enviar e mantem o rascunho para o usuario editar ou anexar o documento.
+    if (!requestFiles.length && content.length > CHAT_MESSAGE_MAX_CHARS) {
+      setError(`O texto tem ${content.length.toLocaleString('pt-BR')} caracteres; o limite do chat é ${CHAT_MESSAGE_MAX_CHARS.toLocaleString('pt-BR')}. Anexe o documento ou divida o texto em partes.`)
+      return
+    }
 
     setError(null)
     setInput('')
@@ -320,16 +327,7 @@ export function IAPage() {
                           {msg.role === 'user' ? (
                             <p className="text-sm leading-relaxed">{msg.content}</p>
                           ) : msg.content === '' ? (
-                            <div className="flex items-center gap-1.5 py-1">
-                              {[0, 0.15, 0.3].map((d) => (
-                                <motion.div
-                                  key={d}
-                                  className="w-2 h-2 bg-[#087E96] dark:bg-[#4fc3d6] rounded-full"
-                                  animate={{ y: [0, -6, 0] }}
-                                  transition={{ duration: 0.6, repeat: Infinity, delay: d }}
-                                />
-                              ))}
-                            </div>
+                            <AiWaitingIndicator />
                           ) : (
                             <MarkdownRenderer content={msg.content} />
                           )}
@@ -405,6 +403,11 @@ export function IAPage() {
                   )}
                 </motion.button>
               </div>
+              {input.length >= 24000 && (
+                <p className={`mt-1 text-right text-[11px] ${input.length > CHAT_MESSAGE_MAX_CHARS ? 'text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                  {input.length.toLocaleString('pt-BR')} / {CHAT_MESSAGE_MAX_CHARS.toLocaleString('pt-BR')} caracteres
+                </p>
+              )}
               <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 mt-2">
                 Kealex AI pode cometer erros. Consulte sempre um advogado para casos específicos.
               </p>

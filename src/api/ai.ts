@@ -46,6 +46,12 @@ export interface AIConfig {
   systemPrompt?: string
 }
 
+// Mesmo limite aplicado pelo backend (svc-configuracoes). Texto acima dele e recusado, nunca cortado em silêncio.
+export const CHAT_MESSAGE_MAX_CHARS = 32000
+
+// Respostas de análises longas levam minutos. Precisa ser maior que o timeout do provedor (240 s) e do gateway (300 s).
+const CHAT_REQUEST_TIMEOUT_MS = 300000
+
 export async function sendMessage(
   messages: ChatMessage[],
   onChunk: (chunk: string) => void,
@@ -54,12 +60,13 @@ export async function sendMessage(
   logger.info('ai.request', { messageCount: messages.length })
   try {
     const { data } = await api.post<{ content: string }>('/k1/lex/configuracoes/ia/chat', {
-      messages: messages.slice(-50).map(({ role, content }) => ({ role, content: content.slice(0, 32000) })),
+      messages: messages.slice(-50).map(({ role, content }) => ({ role, content })),
       ...(agentId ? { agente_id: agentId } : {}),
-    }, { timeout: 130000 })
+    }, { timeout: CHAT_REQUEST_TIMEOUT_MS })
     onChunk(data.content || '')
   } catch (error: unknown) {
-    logger.error('ai.request_failed')
+    const status = (error as { response?: { status?: unknown } } | null)?.response?.status
+    logger.error('ai.request_failed', typeof status === 'number' ? { status } : undefined)
     throw error
   }
 }
